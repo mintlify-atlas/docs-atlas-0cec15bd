@@ -451,3 +451,189 @@ curl -X DELETE http://localhost:3001/api/auth/profile/image \
 }
 ```
 </ResponseExample>
+
+---
+
+## OIDC Authentication
+
+### Get OIDC Configuration
+
+<ParamField path="GET /api/auth/oidc/config" type="endpoint">
+  Get public OIDC configuration. Used by clients to check if OIDC is enabled and get provider information.
+</ParamField>
+
+**Authentication:** None (public endpoint)
+
+<RequestExample>
+```bash
+curl -X GET http://localhost:3001/api/auth/oidc/config
+```
+</RequestExample>
+
+<ResponseExample>
+```json
+{
+  "enabled": true,
+  "providerName": "Pocket ID",
+  "disableInternalAuth": false
+}
+```
+</ResponseExample>
+
+---
+
+### Initiate OIDC Login
+
+<ParamField path="GET /api/auth/oidc/initiate" type="endpoint">
+  Initiates the OIDC login flow by redirecting to the identity provider's authorization URL.
+</ParamField>
+
+**Authentication:** None (public endpoint)
+
+<ParamField query="redirect" type="string">
+  Optional redirect URL after successful authentication
+</ParamField>
+
+<RequestExample>
+```bash
+curl -X GET "http://localhost:3001/api/auth/oidc/initiate?redirect=/dashboard"
+```
+</RequestExample>
+
+<ResponseExample>
+```
+HTTP 302 Redirect to IdP authorization URL
+```
+</ResponseExample>
+
+<Note>
+  This endpoint returns a redirect response to the OIDC provider's authorization page.
+</Note>
+
+---
+
+### OIDC Callback
+
+<ParamField path="GET /api/auth/oidc/callback" type="endpoint">
+  Handles the OIDC callback from the identity provider. This endpoint is called by the IdP after user authorization and redirects to the frontend with a one-time exchange code.
+</ParamField>
+
+**Authentication:** None (public endpoint)
+
+<ParamField query="code" type="string" required>
+  Authorization code from the IdP
+</ParamField>
+
+<ParamField query="state" type="string" required>
+  State parameter for CSRF protection
+</ParamField>
+
+<ParamField query="error" type="string">
+  Error code if authentication failed
+</ParamField>
+
+<ParamField query="error_description" type="string">
+  Human-readable error description
+</ParamField>
+
+<Note>
+  This endpoint is configured as the callback URL in your OIDC provider: `{APP_URL}/api/auth/oidc/callback`
+</Note>
+
+<ResponseExample>
+```
+HTTP 302 Redirect to frontend:
+- Success: /login?code={exchange_code}&redirect={redirect_url}
+- Error: /login?error={error_message}
+```
+</ResponseExample>
+
+---
+
+### Exchange Code for Tokens
+
+<ParamField path="POST /api/auth/oidc/exchange" type="endpoint">
+  Exchange a one-time code (received from the callback) for access tokens and user information.
+</ParamField>
+
+**Authentication:** None (public endpoint)
+
+<ParamField body="code" type="string" required>
+  One-time exchange code from the callback redirect
+</ParamField>
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/auth/oidc/exchange \
+  -H "Content-Type: application/json" \
+  -d '{
+    "code": "exchange-code-from-callback"
+  }'
+```
+</RequestExample>
+
+<ResponseExample>
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "refreshToken": "refresh-token-uuid",
+  "user": {
+    "id": "user-uuid",
+    "email": "user@example.com",
+    "name": "John Doe",
+    "profileImage": "https://example.com/avatar.jpg",
+    "isAdmin": false,
+    "status": "active",
+    "createdAt": "2026-03-01T10:00:00Z",
+    "updatedAt": "2026-03-01T10:00:00Z"
+  }
+}
+```
+</ResponseExample>
+
+---
+
+### Exchange Mobile Token
+
+<ParamField path="POST /api/auth/oidc/exchange/mobile" type="endpoint">
+  Exchange a mobile IdP access token for Anchor access tokens. Used by the mobile app for OIDC authentication.
+</ParamField>
+
+**Authentication:** None (public endpoint)
+
+<ParamField body="access_token" type="string" required>
+  Access token from the IdP (obtained via AppAuth/flutter_appauth)
+</ParamField>
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/auth/oidc/exchange/mobile \
+  -H "Content-Type: application/json" \
+  -d '{
+    "access_token": "idp-access-token-from-mobile-app"
+  }'
+```
+</RequestExample>
+
+<ResponseExample>
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "refreshToken": "refresh-token-uuid",
+  "user": {
+    "id": "user-uuid",
+    "email": "user@example.com",
+    "name": "John Doe",
+    "profileImage": null,
+    "isAdmin": false,
+    "status": "active",
+    "createdAt": "2026-03-01T10:00:00Z",
+    "updatedAt": "2026-03-01T10:00:00Z"
+  }
+}
+```
+</ResponseExample>
+
+<Warning>
+  The mobile OIDC flow requires configuring your OIDC provider as a **public client** (PKCE) with the redirect URI: `anchor://oidc/callback`
+</Warning>

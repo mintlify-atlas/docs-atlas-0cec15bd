@@ -274,3 +274,68 @@ When a user is deleted:
 <Warning>
 User deletion is permanent and cannot be undone. All associated data is permanently deleted.
 </Warning>
+
+---
+
+## Search Users
+
+### Search for Users
+
+<ParamField path="GET /api/users/search" type="endpoint">
+  Search for users by name or email. Used for finding users to share notes with.
+</ParamField>
+
+**Authentication:** Required (JWT)
+
+<ParamField query="q" type="string" required>
+  Search query string (searches both name and email fields)
+</ParamField>
+
+<RequestExample>
+```bash
+curl -X GET "http://localhost:3001/api/users/search?q=john" \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+</RequestExample>
+
+<ResponseExample>
+```json
+[
+  {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "email": "john.doe@example.com",
+    "name": "John Doe",
+    "profileImage": "/uploads/profiles/john.jpg"
+  },
+  {
+    "id": "660e8400-e29b-41d4-a716-446655440001",
+    "email": "johnny@example.com",
+    "name": "Johnny Smith",
+    "profileImage": null
+  }
+]
+```
+</ResponseExample>
+
+<ResponseField name="id" type="string">
+  User UUID
+</ResponseField>
+
+<ResponseField name="email" type="string">
+  User's email address
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  User's display name
+</ResponseField>
+
+<ResponseField name="profileImage" type="string">
+  Relative URL to profile image, or `null` if not set
+</ResponseField>
+
+<Note>
+  - Search is case-insensitive and matches partial strings
+  - Results exclude the requesting user
+  - Only active users are returned (pending users are excluded)
+  - Maximum 50 results returned
+</Note>
