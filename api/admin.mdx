@@ -1,0 +1,625 @@
+---
+title: Admin
+description: Administrative endpoints for user management, system configuration, and analytics
+---
+
+<Warning>
+All admin endpoints require admin authentication. Requests from non-admin users will be rejected with a 403 Forbidden error.
+</Warning>
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token (JWT or API token) for admin user
+</ParamField>
+
+## Get System Stats
+
+Retrieve system statistics and analytics.
+
+<RequestExample>
+```bash
+curl -X GET http://localhost:3001/api/admin/stats \
+  -H "Authorization: Bearer ADMIN_TOKEN"
+```
+</RequestExample>
+
+<ResponseExample>
+```json
+{
+  "users": {
+    "total": 42,
+    "active": 38,
+    "pending": 4,
+    "admins": 2
+  },
+  "notes": {
+    "total": 1523,
+    "active": 1450,
+    "trashed": 73,
+    "archived": 245
+  },
+  "tags": {
+    "total": 156,
+    "active": 148
+  },
+  "shares": {
+    "total": 89,
+    "active": 82
+  }
+}
+```
+</ResponseExample>
+
+## List Users
+
+Retrieve all users with pagination.
+
+<RequestExample>
+```bash Default
+curl -X GET "http://localhost:3001/api/admin/users" \
+  -H "Authorization: Bearer ADMIN_TOKEN"
+```
+
+```bash With Pagination
+curl -X GET "http://localhost:3001/api/admin/users?skip=0&take=20" \
+  -H "Authorization: Bearer ADMIN_TOKEN"
+```
+</RequestExample>
+
+<ParamField query="skip" type="number" default={0}>
+  Number of users to skip (for pagination)
+</ParamField>
+
+<ParamField query="take" type="number" default={50}>
+  Number of users to return (max 100)
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "users": [
+    {
+      "id": "user-uuid-1",
+      "email": "admin@example.com",
+      "name": "Admin User",
+      "profileImage": null,
+      "isAdmin": true,
+      "status": "active",
+      "createdAt": "2026-01-15T10:00:00.000Z",
+      "updatedAt": "2026-01-15T10:00:00.000Z"
+    },
+    {
+      "id": "user-uuid-2",
+      "email": "user@example.com",
+      "name": "Regular User",
+      "profileImage": "/uploads/profiles/user-uuid-2.jpg",
+      "isAdmin": false,
+      "status": "active",
+      "createdAt": "2026-02-01T14:30:00.000Z",
+      "updatedAt": "2026-03-01T09:15:00.000Z"
+    }
+  ],
+  "total": 42,
+  "skip": 0,
+  "take": 50
+}
+```
+</ResponseExample>
+
+<ResponseField name="users" type="array">
+  Array of user objects
+</ResponseField>
+
+<ResponseField name="total" type="number">
+  Total number of users in the system
+</ResponseField>
+
+<ResponseField name="skip" type="number">
+  Number of users skipped (pagination offset)
+</ResponseField>
+
+<ResponseField name="take" type="number">
+  Number of users returned
+</ResponseField>
+
+## List Pending Users
+
+Retrieve all users with pending status (awaiting approval).
+
+<RequestExample>
+```bash
+curl -X GET http://localhost:3001/api/admin/users/pending \
+  -H "Authorization: Bearer ADMIN_TOKEN"
+```
+</RequestExample>
+
+<ResponseExample>
+```json
+[
+  {
+    "id": "user-uuid-3",
+    "email": "pending@example.com",
+    "name": "Pending User",
+    "profileImage": null,
+    "isAdmin": false,
+    "status": "pending",
+    "createdAt": "2026-03-02T10:30:00.000Z",
+    "updatedAt": "2026-03-02T10:30:00.000Z"
+  }
+]
+```
+</ResponseExample>
+
+## Create User
+
+Create a new user account (admin-initiated).
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/admin/users \
+  -H "Authorization: Bearer ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "newuser@example.com",
+    "password": "securepassword123",
+    "name": "New User"
+  }'
+```
+</RequestExample>
+
+<ParamField body="email" type="string" required>
+  Valid email address (must be unique)
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  Password (minimum 8 characters)
+</ParamField>
+
+<ParamField body="name" type="string" required>
+  User's display name (max 100 characters, whitespace trimmed)
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "id": "user-uuid-new",
+  "email": "newuser@example.com",
+  "name": "New User",
+  "profileImage": null,
+  "isAdmin": false,
+  "status": "active",
+  "createdAt": "2026-03-02T11:00:00.000Z",
+  "updatedAt": "2026-03-02T11:00:00.000Z"
+}
+```
+</ResponseExample>
+
+<Note>
+Admin-created users are always set to `active` status regardless of registration mode.
+</Note>
+
+### Error Responses
+
+```json 409 Conflict
+{
+  "statusCode": 409,
+  "message": "User already exists",
+  "error": "Conflict"
+}
+```
+
+## Update User
+
+Update user details including admin status.
+
+<RequestExample>
+```bash
+curl -X PATCH http://localhost:3001/api/admin/users/user-uuid-2 \
+  -H "Authorization: Bearer ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "updated@example.com",
+    "name": "Updated Name",
+    "isAdmin": true
+  }'
+```
+</RequestExample>
+
+<ParamField path="id" type="string" required>
+  User UUID to update
+</ParamField>
+
+<ParamField body="email" type="string">
+  Updated email address (must be unique)
+</ParamField>
+
+<ParamField body="name" type="string">
+  Updated display name
+</ParamField>
+
+<ParamField body="isAdmin" type="boolean">
+  Grant or revoke admin privileges
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "id": "user-uuid-2",
+  "email": "updated@example.com",
+  "name": "Updated Name",
+  "profileImage": "/uploads/profiles/user-uuid-2.jpg",
+  "isAdmin": true,
+  "status": "active",
+  "createdAt": "2026-02-01T14:30:00.000Z",
+  "updatedAt": "2026-03-02T11:30:00.000Z"
+}
+```
+</ResponseExample>
+
+<Warning>
+Admins cannot demote themselves. If you attempt to set `isAdmin: false` on your own account, the request will be rejected.
+</Warning>
+
+### Error Responses
+
+```json 403 Forbidden
+{
+  "statusCode": 403,
+  "message": "Cannot modify your own admin status",
+  "error": "Forbidden"
+}
+```
+
+## Delete User
+
+Permanently delete a user and all associated data.
+
+<RequestExample>
+```bash
+curl -X DELETE http://localhost:3001/api/admin/users/user-uuid-2 \
+  -H "Authorization: Bearer ADMIN_TOKEN"
+```
+</RequestExample>
+
+<ParamField path="id" type="string" required>
+  User UUID to delete
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "message": "User deleted successfully"
+}
+```
+</ResponseExample>
+
+<Warning>
+Deleting a user is irreversible and will:
+- Delete all notes owned by the user
+- Delete all tags created by the user
+- Delete all shares created by or shared to the user
+- Revoke all refresh tokens
+- Remove profile image from filesystem
+</Warning>
+
+## Reset User Password
+
+Reset a user's password (admin-initiated password reset).
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/admin/users/user-uuid-2/reset-password \
+  -H "Authorization: Bearer ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "newPassword": "newpassword123"
+  }'
+```
+</RequestExample>
+
+<ParamField path="id" type="string" required>
+  User UUID
+</ParamField>
+
+<ParamField body="newPassword" type="string">
+  New password (minimum 8 characters, optional)
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "message": "Password reset successfully",
+  "temporaryPassword": "Xyz789Abc123"
+}
+```
+</ResponseExample>
+
+<Note>
+If `newPassword` is not provided, a random temporary password is generated and returned in the response.
+</Note>
+
+## Approve User
+
+Approve a pending user account.
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/admin/users/user-uuid-3/approve \
+  -H "Authorization: Bearer ADMIN_TOKEN"
+```
+</RequestExample>
+
+<ParamField path="id" type="string" required>
+  User UUID to approve
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "id": "user-uuid-3",
+  "email": "pending@example.com",
+  "name": "Pending User",
+  "profileImage": null,
+  "isAdmin": false,
+  "status": "active",
+  "createdAt": "2026-03-02T10:30:00.000Z",
+  "updatedAt": "2026-03-02T12:00:00.000Z"
+}
+```
+</ResponseExample>
+
+<Tip>
+After approval, the user can log in and receive authentication tokens.
+</Tip>
+
+## Reject User
+
+Reject and delete a pending user account.
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/admin/users/user-uuid-3/reject \
+  -H "Authorization: Bearer ADMIN_TOKEN"
+```
+</RequestExample>
+
+<ParamField path="id" type="string" required>
+  User UUID to reject
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "message": "User rejected and deleted"
+}
+```
+</ResponseExample>
+
+<Note>
+Rejecting a user permanently deletes their account. This action cannot be undone.
+</Note>
+
+## Registration Settings
+
+### Get Registration Mode
+
+<RequestExample>
+```bash
+curl -X GET http://localhost:3001/api/admin/settings/registration \
+  -H "Authorization: Bearer ADMIN_TOKEN"
+```
+</RequestExample>
+
+<ResponseExample>
+```json
+{
+  "mode": "enabled"
+}
+```
+</ResponseExample>
+
+<ResponseField name="mode" type="enum">
+  Registration mode:
+  - `disabled` - No new registrations allowed
+  - `enabled` - Open registration, users are active immediately
+  - `review` - Users can register but require admin approval
+</ResponseField>
+
+### Update Registration Mode
+
+<RequestExample>
+```bash
+curl -X PATCH http://localhost:3001/api/admin/settings/registration \
+  -H "Authorization: Bearer ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "mode": "review"
+  }'
+```
+</RequestExample>
+
+<ParamField body="mode" type="enum" required>
+  New registration mode:
+  - `disabled` - Close registration
+  - `enabled` - Open registration
+  - `review` - Require admin approval
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "mode": "review"
+}
+```
+</ResponseExample>
+
+<Note>
+If the `USER_SIGNUP` environment variable is set, it overrides the database setting and cannot be changed via the API.
+</Note>
+
+## OIDC Settings
+
+### Get OIDC Configuration
+
+<RequestExample>
+```bash
+curl -X GET http://localhost:3001/api/admin/settings/oidc \
+  -H "Authorization: Bearer ADMIN_TOKEN"
+```
+</RequestExample>
+
+<ResponseExample>
+```json Enabled
+{
+  "enabled": true,
+  "providerName": "Pocket ID",
+  "issuerUrl": "https://auth.example.com",
+  "clientId": "anchor-client-id",
+  "clientSecretSet": true,
+  "disableInternalAuth": false
+}
+```
+
+```json Disabled
+{
+  "enabled": false,
+  "providerName": null,
+  "issuerUrl": null,
+  "clientId": null,
+  "clientSecretSet": false,
+  "disableInternalAuth": false
+}
+```
+</ResponseExample>
+
+<ResponseField name="enabled" type="boolean">
+  Whether OIDC authentication is enabled
+</ResponseField>
+
+<ResponseField name="providerName" type="string">
+  Display name for OIDC provider
+</ResponseField>
+
+<ResponseField name="issuerUrl" type="string">
+  OIDC issuer URL (well-known endpoint base)
+</ResponseField>
+
+<ResponseField name="clientId" type="string">
+  OIDC client ID
+</ResponseField>
+
+<ResponseField name="clientSecretSet" type="boolean">
+  Whether client secret is configured (actual secret never returned)
+</ResponseField>
+
+<ResponseField name="disableInternalAuth" type="boolean">
+  Whether password-based authentication is disabled
+</ResponseField>
+
+### Update OIDC Configuration
+
+<RequestExample>
+```bash
+curl -X PATCH http://localhost:3001/api/admin/settings/oidc \
+  -H "Authorization: Bearer ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "enabled": true,
+    "providerName": "Pocket ID",
+    "issuerUrl": "https://auth.example.com",
+    "clientId": "anchor-client-id",
+    "clientSecret": "secret-value",
+    "disableInternalAuth": false
+  }'
+```
+</RequestExample>
+
+<ParamField body="enabled" type="boolean">
+  Enable or disable OIDC authentication
+</ParamField>
+
+<ParamField body="providerName" type="string">
+  Display name for the OIDC provider
+</ParamField>
+
+<ParamField body="issuerUrl" type="string">
+  OIDC issuer URL (must be valid URL)
+</ParamField>
+
+<ParamField body="clientId" type="string">
+  OIDC client ID
+</ParamField>
+
+<ParamField body="clientSecret" type="string">
+  OIDC client secret (optional for public clients using PKCE)
+</ParamField>
+
+<ParamField body="clearClientSecret" type="boolean">
+  Set to `true` to remove the stored client secret
+</ParamField>
+
+<ParamField body="disableInternalAuth" type="boolean">
+  Disable password-based authentication when OIDC is enabled
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "enabled": true,
+  "providerName": "Pocket ID",
+  "issuerUrl": "https://auth.example.com",
+  "clientId": "anchor-client-id",
+  "clientSecretSet": true,
+  "disableInternalAuth": false
+}
+```
+</ResponseExample>
+
+<Warning>
+If `disableInternalAuth` is set to `true`, users without OIDC accounts will not be able to log in using email/password.
+</Warning>
+
+<Tip>
+Environment variables (`OIDC_*` and `DISABLE_INTERNAL_AUTH`) override database settings. Changes via API only affect database-stored values.
+</Tip>
+
+## Admin Guard
+
+All admin endpoints are protected by the `AdminGuard`:
+
+- Requires valid authentication (JWT or API token)
+- Requires `isAdmin: true` on user account
+- Returns 403 Forbidden for non-admin users
+
+```json 403 Forbidden
+{
+  "statusCode": 403,
+  "message": "Admin access required",
+  "error": "Forbidden"
+}
+```
+
+## Security Considerations
+
+### Admin Token Protection
+
+Admin tokens provide full system access:
+- Never share admin credentials
+- Regularly rotate API tokens for admin users
+- Use short-lived JWT tokens where possible
+- Monitor admin activity via logs
+
+### User Management
+
+Best practices:
+- Limit number of admin users
+- Review pending users regularly when using `review` mode
+- Audit user deletions (permanent action)
+- Use strong passwords for admin-created accounts
+
+### OIDC Configuration
+
+- Store client secrets securely
+- Use HTTPS for all OIDC endpoints
+- Validate issuer URLs before saving
+- Test OIDC configuration before disabling internal auth
+- Keep backup admin account with password access

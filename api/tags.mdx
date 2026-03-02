@@ -1,0 +1,437 @@
+---
+title: Tags
+description: Organize notes with tags including CRUD operations and synchronization
+---
+
+<Note>
+All tags endpoints require authentication via JWT or API token.
+</Note>
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token (JWT or API token)
+</ParamField>
+
+## Create Tag
+
+Create a new tag for organizing notes.
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/tags \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Work",
+    "color": "#3B82F6"
+  }'
+```
+</RequestExample>
+
+<ParamField body="name" type="string" required>
+  Tag name (must be unique per user, cannot be empty)
+</ParamField>
+
+<ParamField body="color" type="string">
+  Tag color (hex code)
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "id": "tag-uuid-123",
+  "name": "Work",
+  "color": "#3B82F6",
+  "isDeleted": false,
+  "createdAt": "2026-03-02T10:30:00.000Z",
+  "updatedAt": "2026-03-02T10:30:00.000Z",
+  "userId": "user-uuid-456"
+}
+```
+</ResponseExample>
+
+### Error Responses
+
+```json 409 Conflict
+{
+  "statusCode": 409,
+  "message": "Tag with this name already exists",
+  "error": "Conflict"
+}
+```
+
+## List Tags
+
+Retrieve all tags for the current user (excluding deleted tags).
+
+<RequestExample>
+```bash
+curl -X GET http://localhost:3001/api/tags \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+</RequestExample>
+
+<ResponseExample>
+```json
+[
+  {
+    "id": "tag-uuid-123",
+    "name": "Work",
+    "color": "#3B82F6",
+    "isDeleted": false,
+    "createdAt": "2026-03-02T10:30:00.000Z",
+    "updatedAt": "2026-03-02T10:30:00.000Z",
+    "userId": "user-uuid-456"
+  },
+  {
+    "id": "tag-uuid-789",
+    "name": "Personal",
+    "color": "#10B981",
+    "isDeleted": false,
+    "createdAt": "2026-03-01T09:00:00.000Z",
+    "updatedAt": "2026-03-01T09:00:00.000Z",
+    "userId": "user-uuid-456"
+  },
+  {
+    "id": "tag-uuid-321",
+    "name": "Important",
+    "color": "#EF4444",
+    "isDeleted": false,
+    "createdAt": "2026-02-28T15:00:00.000Z",
+    "updatedAt": "2026-02-28T15:00:00.000Z",
+    "userId": "user-uuid-456"
+  }
+]
+```
+</ResponseExample>
+
+## Get Tag
+
+Retrieve a single tag by ID.
+
+<RequestExample>
+```bash
+curl -X GET http://localhost:3001/api/tags/tag-uuid-123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+</RequestExample>
+
+<ParamField path="id" type="string" required>
+  Tag UUID
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "id": "tag-uuid-123",
+  "name": "Work",
+  "color": "#3B82F6",
+  "isDeleted": false,
+  "createdAt": "2026-03-02T10:30:00.000Z",
+  "updatedAt": "2026-03-02T10:30:00.000Z",
+  "userId": "user-uuid-456"
+}
+```
+</ResponseExample>
+
+### Error Responses
+
+```json 404 Not Found
+{
+  "statusCode": 404,
+  "message": "Tag not found",
+  "error": "Not Found"
+}
+```
+
+## Update Tag
+
+Update tag name and/or color.
+
+<RequestExample>
+```bash
+curl -X PATCH http://localhost:3001/api/tags/tag-uuid-123 \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Work Projects",
+    "color": "#2563EB"
+  }'
+```
+</RequestExample>
+
+<ParamField path="id" type="string" required>
+  Tag UUID
+</ParamField>
+
+<ParamField body="name" type="string">
+  Updated tag name
+</ParamField>
+
+<ParamField body="color" type="string">
+  Updated tag color (hex code)
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "id": "tag-uuid-123",
+  "name": "Work Projects",
+  "color": "#2563EB",
+  "isDeleted": false,
+  "createdAt": "2026-03-02T10:30:00.000Z",
+  "updatedAt": "2026-03-02T11:00:00.000Z",
+  "userId": "user-uuid-456"
+}
+```
+</ResponseExample>
+
+### Error Responses
+
+```json 409 Conflict
+{
+  "statusCode": 409,
+  "message": "Tag with this name already exists",
+  "error": "Conflict"
+}
+```
+
+## Delete Tag
+
+Soft-delete a tag. Notes associated with the tag will remain but the tag will be marked as deleted.
+
+<RequestExample>
+```bash
+curl -X DELETE http://localhost:3001/api/tags/tag-uuid-123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+</RequestExample>
+
+<ParamField path="id" type="string" required>
+  Tag UUID
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "id": "tag-uuid-123",
+  "name": "Work",
+  "color": "#3B82F6",
+  "isDeleted": true,
+  "createdAt": "2026-03-02T10:30:00.000Z",
+  "updatedAt": "2026-03-02T12:00:00.000Z",
+  "userId": "user-uuid-456"
+}
+```
+</ResponseExample>
+
+<Note>
+Deleted tags are soft-deleted (marked as `isDeleted: true`) but remain in the database. They are excluded from list and get operations.
+</Note>
+
+## Get Notes by Tag
+
+Retrieve all notes associated with a specific tag.
+
+<RequestExample>
+```bash
+curl -X GET http://localhost:3001/api/tags/tag-uuid-123/notes \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+</RequestExample>
+
+<ParamField path="id" type="string" required>
+  Tag UUID
+</ParamField>
+
+<ResponseExample>
+```json
+[
+  {
+    "id": "note-uuid-1",
+    "title": "Project Planning",
+    "content": "Q2 roadmap and milestones",
+    "isPinned": true,
+    "isArchived": false,
+    "background": null,
+    "state": "active",
+    "createdAt": "2026-03-02T10:00:00.000Z",
+    "updatedAt": "2026-03-02T10:30:00.000Z",
+    "userId": "user-uuid-456",
+    "tags": [
+      {
+        "id": "tag-uuid-123",
+        "name": "Work",
+        "color": "#3B82F6"
+      },
+      {
+        "id": "tag-uuid-789",
+        "name": "Planning",
+        "color": "#8B5CF6"
+      }
+    ],
+    "isOwner": true,
+    "permission": null
+  },
+  {
+    "id": "note-uuid-2",
+    "title": "Team Meeting",
+    "content": "Weekly sync notes",
+    "isPinned": false,
+    "isArchived": false,
+    "background": "#E0F2FE",
+    "state": "active",
+    "createdAt": "2026-03-01T14:00:00.000Z",
+    "updatedAt": "2026-03-01T15:00:00.000Z",
+    "userId": "user-uuid-456",
+    "tags": [
+      {
+        "id": "tag-uuid-123",
+        "name": "Work",
+        "color": "#3B82F6"
+      }
+    ],
+    "isOwner": true,
+    "permission": null
+  }
+]
+```
+</ResponseExample>
+
+<Note>
+This endpoint returns only active (non-trashed, non-archived) notes. Use the notes endpoint with `tagId` query parameter for more control.
+</Note>
+
+## Sync Tags
+
+Advanced endpoint for offline-first clients to synchronize local tag changes with the server.
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/tags/sync \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "lastSyncedAt": "2026-03-02T10:00:00.000Z",
+    "changes": [
+      {
+        "id": "tag-uuid-local-1",
+        "name": "New Tag",
+        "color": "#F59E0B",
+        "updatedAt": "2026-03-02T11:00:00.000Z"
+      },
+      {
+        "id": "tag-uuid-123",
+        "name": "Work Projects",
+        "color": "#2563EB",
+        "updatedAt": "2026-03-02T11:30:00.000Z"
+      },
+      {
+        "id": "tag-uuid-999",
+        "name": "Old Tag",
+        "isDeleted": true,
+        "updatedAt": "2026-03-02T12:00:00.000Z"
+      }
+    ]
+  }'
+```
+</RequestExample>
+
+<ParamField body="lastSyncedAt" type="string">
+  ISO 8601 timestamp of last sync (optional for initial sync)
+</ParamField>
+
+<ParamField body="changes" type="array">
+  Array of tag changes to sync (optional)
+</ParamField>
+
+<Expandable title="Change Object Fields">
+  <ParamField body="changes[].id" type="string" required>
+    Tag UUID (can be client-generated)
+  </ParamField>
+  
+  <ParamField body="changes[].name" type="string" required>
+    Tag name
+  </ParamField>
+  
+  <ParamField body="changes[].color" type="string">
+    Tag color (hex code)
+  </ParamField>
+  
+  <ParamField body="changes[].isDeleted" type="boolean">
+    Soft delete flag
+  </ParamField>
+  
+  <ParamField body="changes[].updatedAt" type="string">
+    ISO 8601 timestamp of change
+  </ParamField>
+</Expandable>
+
+<ResponseExample>
+```json
+{
+  "serverTags": [
+    {
+      "id": "tag-uuid-456",
+      "name": "Server Tag",
+      "color": "#6366F1",
+      "isDeleted": false,
+      "createdAt": "2026-03-02T10:45:00.000Z",
+      "updatedAt": "2026-03-02T10:45:00.000Z",
+      "userId": "user-uuid-456"
+    }
+  ],
+  "conflicts": [
+    {
+      "clientTag": {
+        "id": "tag-uuid-123",
+        "name": "Work Projects",
+        "updatedAt": "2026-03-02T11:30:00.000Z"
+      },
+      "serverTag": {
+        "id": "tag-uuid-123",
+        "name": "Work Items",
+        "updatedAt": "2026-03-02T11:45:00.000Z"
+      }
+    }
+  ]
+}
+```
+</ResponseExample>
+
+<ResponseField name="serverTags" type="array">
+  Tags modified on server since lastSyncedAt
+</ResponseField>
+
+<ResponseField name="conflicts" type="array">
+  Tags with conflicting changes requiring conflict resolution
+</ResponseField>
+
+<Note>
+The sync endpoint handles three-way merge logic. Conflicts occur when the same tag is modified both locally and on the server. Client should resolve conflicts by choosing client, server, or merged version.
+</Note>
+
+## Tag Naming Rules
+
+- Tag names must be unique per user
+- Tag names are case-sensitive
+- Empty names are not allowed
+- Leading/trailing whitespace is preserved
+- Special characters are allowed
+
+## Color Format
+
+Tag colors should be specified as hex codes:
+
+```json
+{
+  "color": "#3B82F6"  // Valid
+}
+```
+
+Omitting the color field will store `null`:
+
+```json
+{
+  "color": null  // No color specified
+}
+```

@@ -1,0 +1,164 @@
+---
+title: Installing the Android APK
+description: Download and install Anchor's mobile app on your Android device
+---
+
+The Anchor mobile app is available as an Android APK file. Follow these steps to download and install it on your device.
+
+## Downloading the APK
+
+Anchor provides two types of APK files optimized for different use cases:
+
+### Universal APK
+
+The universal APK works on all Android devices regardless of processor architecture. This is the recommended option for most users.
+
+- **File size**: Larger (contains code for all architectures)
+- **Compatibility**: Works on any Android device
+- **Best for**: Easy installation without worrying about device architecture
+
+### Architecture-Specific APKs
+
+For smaller download sizes, you can choose an APK built specifically for your device's processor:
+
+- **arm64-v8a**: Modern 64-bit ARM devices (most recent Android phones)
+- **armeabi-v7a**: Older 32-bit ARM devices
+- **x86_64**: Intel/AMD 64-bit processors (some tablets and emulators)
+
+<Note>
+If you're unsure which architecture your device uses, download the universal APK. It will work on any device but will be slightly larger in size.
+</Note>
+
+## Installation Steps
+
+<Steps>
+  <Step title="Enable Unknown Sources">
+    Before installing the APK, you need to allow installation from sources other than the Google Play Store.
+
+    1. Open your device's **Settings**
+    2. Navigate to **Security** or **Privacy** (location varies by device)
+    3. Find **Install unknown apps** or **Unknown sources**
+    4. Select your browser or file manager
+    5. Toggle **Allow from this source**
+
+    <Warning>
+    Only enable this temporarily and disable it after installation for security. Only install APKs from sources you trust.
+    </Warning>
+  </Step>
+
+  <Step title="Download the APK">
+    Download the appropriate APK file from your Anchor server's releases page or from the official repository.
+
+    The file will typically be named:
+    - `anchor-universal-release.apk` (universal)
+    - `anchor-arm64-v8a-release.apk` (64-bit ARM)
+    - `anchor-armeabi-v7a-release.apk` (32-bit ARM)
+    - `anchor-x86_64-release.apk` (x86 64-bit)
+  </Step>
+
+  <Step title="Install the APK">
+    Once downloaded, tap the APK file in your notifications or file manager to begin installation.
+
+    1. Tap **Install** when prompted
+    2. Wait for the installation to complete
+    3. Tap **Open** to launch the app, or find it in your app drawer
+  </Step>
+
+  <Step title="Grant Permissions">
+    On first launch, Anchor will request necessary permissions:
+
+    - **Storage**: For saving photos and attachments to notes
+    - **Camera**: For taking photos directly in notes
+    - **Network**: For syncing with your server
+
+    Grant these permissions for full functionality, or deny them if you prefer limited offline-only use.
+  </Step>
+</Steps>
+
+## Building from Source
+
+If you prefer to build the APK yourself from source code:
+
+<Steps>
+  <Step title="Install Flutter SDK">
+    Download and install the [Flutter SDK](https://flutter.dev/docs/get-started/install) for your operating system.
+
+    Verify installation:
+    ```bash
+    flutter doctor
+    ```
+  </Step>
+
+  <Step title="Get Dependencies">
+    Navigate to the mobile directory and install dependencies:
+
+    ```bash
+    cd mobile
+    flutter pub get
+    ```
+  </Step>
+
+  <Step title="Run Code Generation">
+    Generate required code for Riverpod, Drift, and JSON serialization:
+
+    ```bash
+    dart run build_runner build --delete-conflicting-outputs
+    ```
+  </Step>
+
+  <Step title="Build the APK">
+    Build a release APK:
+
+    ```bash
+    # Universal APK (all architectures)
+    flutter build apk --release
+
+    # Split APKs by architecture (smaller files)
+    flutter build apk --split-per-abi --release
+    ```
+
+    The APK files will be located in `build/app/outputs/flutter-apk/`.
+  </Step>
+</Steps>
+
+## Updating the App
+
+When a new version is released:
+
+1. Download the new APK file
+2. Install it over the existing app (your data will be preserved)
+3. Launch the app to complete the update
+
+<Note>
+Your notes and settings are stored locally and will not be affected by updates.
+</Note>
+
+## Troubleshooting
+
+### Installation Blocked
+
+If installation is blocked:
+- Ensure you've enabled "Unknown sources" for your browser/file manager
+- Try downloading the APK again in case it was corrupted
+- Check that you have sufficient storage space
+
+### App Won't Open
+
+If the app crashes on launch:
+- Ensure you downloaded the correct architecture APK for your device
+- Try the universal APK instead
+- Clear the app's cache and data in Settings > Apps
+
+### Architecture Mismatch
+
+If you installed an architecture-specific APK and it doesn't work:
+- Uninstall the app
+- Download and install the universal APK instead
+
+## Next Steps
+
+After installation, you'll need to connect the app to your Anchor server:
+
+<Card title="Connect to Server" icon="server" href="/mobile/connecting-to-server">
+  Configure your server connection and authenticate
+</Card>

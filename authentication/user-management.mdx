@@ -1,0 +1,357 @@
+---
+title: User Management
+description: Configure registration modes and manage user approval workflows in Anchor
+---
+
+Anchor provides flexible user management with configurable registration modes and user approval workflows.
+
+## Registration Modes
+
+Control how users can register for your Anchor instance with three registration modes:
+
+<Tabs>
+  <Tab title="Enabled">
+    **Open Registration**
+    
+    Users can register freely and immediately access the system.
+    
+    **Best for:**
+    - Public-facing instances
+    - Small teams where all members are trusted
+    - Development and testing environments
+    
+    **Behavior:**
+    - Users register via `/api/auth/register` or OIDC
+    - Account status is set to `active`
+    - Access and refresh tokens are issued immediately
+    - User can log in and use the system right away
+    
+    <Info>
+    This is the default mode when no configuration is specified.
+    </Info>
+  </Tab>
+  
+  <Tab title="Review">
+    **Approval Required**
+    
+    Users can register but must wait for administrator approval before accessing the system.
+    
+    **Best for:**
+    - Semi-public instances
+    - Organizations that want to vet new users
+    - Controlled onboarding processes
+    
+    **Behavior:**
+    - Users register successfully
+    - Account status is set to `pending`
+    - No access tokens are issued during registration
+    - Login attempts return 403 Forbidden
+    - Administrators must approve users via admin panel
+    - Once approved, users can log in normally
+    
+    <Note>
+    Users receive a message: "Registration successful. Your account is pending approval."
+    </Note>
+  </Tab>
+  
+  <Tab title="Disabled">
+    **No Registration**
+    
+    Registration is completely disabled. Only administrators can create users.
+    
+    **Best for:**
+    - Private instances
+    - Invite-only environments
+    - Strict access control requirements
+    
+    **Behavior:**
+    - Registration endpoint returns 403 Forbidden
+    - OIDC authentication may still create users (first login)
+    - Administrators must manually create user accounts
+    
+    <Warning>
+    OIDC users can still be auto-created on first login even with registration disabled. To prevent this, disable OIDC or configure your identity provider to restrict access.
+    </Warning>
+  </Tab>
+</Tabs>
+
+## Configuration Methods
+
+<Tabs>
+  <Tab title="Environment Variable">
+    Lock the registration mode using the `USER_SIGNUP` environment variable:
+    
+    ```bash .env
+    # Set to 'disabled', 'enabled', or 'review'
+    USER_SIGNUP=review
+    ```
+    
+    **Characteristics:**
+    - Takes precedence over database settings
+    - Cannot be changed via admin panel when set
+    - Useful for enforcing policies across deployments
+    - Removed variable allows admin panel control
+    
+    <Note>
+    If `USER_SIGNUP` is set, the admin panel will show the mode as locked and read-only.
+    </Note>
+  </Tab>
+  
+  <Tab title="Admin Panel">
+    Configure registration mode through the admin panel when the environment variable is not set:
+    
+    <Steps>
+      <Step title="Access Admin Settings">
+        Log in as an administrator and navigate to Settings → Users
+      </Step>
+      
+      <Step title="Select Registration Mode">
+        Choose from Enabled, Review, or Disabled
+      </Step>
+      
+      <Step title="Save Changes">
+        Changes take effect immediately for new registrations
+      </Step>
+    </Steps>
+    
+    **Priority order:**
+    1. `USER_SIGNUP` environment variable (if set)
+    2. Database setting (configured via admin panel)
+    3. Default: `enabled`
+  </Tab>
+</Tabs>
+
+## Checking Registration Mode
+
+Get the current registration mode (public endpoint):
+
+```bash Get Registration Mode
+curl http://localhost:3000/api/auth/registration-mode
+```
+
+Response:
+```json
+{
+  "mode": "review"
+}
+```
+
+## User Statuses
+
+<Tabs>
+  <Tab title="Active">
+    **Status**: `active`
+    
+    **Description**: User has full access to the system.
+    
+    **How users become active:**
+    - Registration with mode `enabled`
+    - Administrator approval (from `pending`)
+    - OIDC login with mode `enabled`
+    - First user registration (auto-admin)
+    
+    **Capabilities:**
+    - Can log in with credentials or OIDC
+    - Can create and access notes
+    - Can generate API tokens
+    - Can update profile
+  </Tab>
+  
+  <Tab title="Pending">
+    **Status**: `pending`
+    
+    **Description**: User account exists but awaits administrator approval.
+    
+    **How users become pending:**
+    - Registration with mode `review`
+    - OIDC login with mode `review`
+    
+    **Limitations:**
+    - Cannot log in (403 Forbidden)
+    - Cannot access any API endpoints
+    - Cannot generate API tokens
+    
+    **Error message:**
+    ```json
+    {
+      "statusCode": 403,
+      "message": "Account pending approval. Please wait for an administrator to approve your account."
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Approving Users
+
+Administrators can approve pending users through the admin panel:
+
+<Steps>
+  <Step title="View Pending Users">
+    Navigate to Admin → Users and filter by status `pending`
+  </Step>
+  
+  <Step title="Review User Details">
+    Check the user's email, name, and registration date
+  </Step>
+  
+  <Step title="Approve or Reject">
+    - **Approve**: Change status to `active`
+    - **Reject**: Delete the user account
+  </Step>
+  
+  <Step title="Notify User">
+    (Optional) Inform the user they can now log in
+  </Step>
+</Steps>
+
+<Note>
+Currently, users are not automatically notified when approved. Consider implementing email notifications for better user experience.
+</Note>
+
+## Special Cases
+
+### First User (Bootstrap Admin)
+
+The first user to register becomes an administrator automatically, **regardless of registration mode**:
+
+```typescript First User Logic
+const adminCount = await prisma.user.count({
+  where: { isAdmin: true }
+});
+
+// First user (adminCount === 0) becomes admin with active status
+const isAdmin = adminCount === 0;
+const status = isAdmin ? 'active' : determineStatus(registrationMode);
+```
+
+<Warning>
+Ensure you register the first user account before opening your instance to others. The first user will have full administrative privileges.
+</Warning>
+
+### OIDC Users with Registration Disabled
+
+When `USER_SIGNUP=disabled`, OIDC authentication still creates new users on first login:
+
+- Behavior matches the disabled mode for local registration
+- OIDC users are auto-created with `active` status on first login
+- This allows SSO users while blocking local registration
+
+**To prevent any new users:**
+- Disable OIDC
+- Configure your identity provider to restrict access
+- Use firewall rules to limit access
+
+## API Reference
+
+### Get Registration Settings (Admin)
+
+```bash Get Settings
+curl http://localhost:3000/api/settings/registration \
+  -H "Authorization: Bearer <admin_token>"
+```
+
+Response:
+```json
+{
+  "mode": "review",
+  "isLocked": false,
+  "source": "database"
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `mode` | Current registration mode |
+| `isLocked` | Whether the mode is locked by environment variable |
+| `source` | Configuration source: `env`, `database`, or `default` |
+
+### Update Registration Mode (Admin)
+
+```bash Update Mode
+curl -X POST http://localhost:3000/api/settings/registration \
+  -H "Authorization: Bearer <admin_token>" \
+  -H "Content-Type: application/json" \
+  -d '{"mode": "review"}'
+```
+
+<Warning>
+This endpoint returns 403 Forbidden if the mode is locked by the `USER_SIGNUP` environment variable.
+</Warning>
+
+## User List Management
+
+Administrators can view and manage all users:
+
+```bash List Users (Admin)
+curl http://localhost:3000/api/admin/users \
+  -H "Authorization: Bearer <admin_token>"
+```
+
+Response includes:
+```json
+[
+  {
+    "id": "uuid",
+    "email": "user@example.com",
+    "name": "John Doe",
+    "status": "pending",
+    "isAdmin": false,
+    "createdAt": "2024-01-15T10:30:00Z",
+    "updatedAt": "2024-01-15T10:30:00Z"
+  }
+]
+```
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Production Deployments" icon="server">
+    - Use `review` or `disabled` mode for production
+    - Set `USER_SIGNUP` environment variable to lock the policy
+    - Register the first admin user before opening to users
+    - Document your approval process for pending users
+  </Accordion>
+  
+  <Accordion title="OIDC Integration" icon="link">
+    - Consider using `review` mode even with OIDC
+    - Configure identity provider to restrict access
+    - Use `DISABLE_INTERNAL_AUTH=true` for SSO-only access
+    - Test account linking with existing users
+  </Accordion>
+  
+  <Accordion title="User Approval Workflow" icon="list-check">
+    - Check pending users regularly
+    - Verify email domains match your organization
+    - Document approval criteria for consistency
+    - Consider implementing approval notifications
+  </Accordion>
+  
+  <Accordion title="Security Considerations" icon="shield-check">
+    - Lock registration mode with environment variable in production
+    - Monitor user creation patterns
+    - Use OIDC for better identity verification
+    - Implement rate limiting on registration endpoints
+  </Accordion>
+</AccordionGroup>
+
+## Implementation Reference
+
+User management implementation can be found in:
+
+- Settings service: `server/src/settings/settings.service.ts`
+- Auth service: `server/src/auth/auth.service.ts`
+- OIDC user service: `server/src/auth/oidc/oidc-user.service.ts`
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Local Authentication" icon="key" href="/authentication/local-auth">
+    Configure username and password authentication
+  </Card>
+  <Card title="OIDC Setup" icon="link" href="/authentication/oidc-setup">
+    Integrate with identity providers
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/authentication">
+    Explore authentication API endpoints
+  </Card>
+</CardGroup>

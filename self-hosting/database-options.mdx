@@ -1,0 +1,468 @@
+---
+title: Database Options
+description: Choose between embedded and external PostgreSQL for your Anchor deployment
+---
+
+Anchor supports two PostgreSQL deployment modes: embedded (default) and external. Choose based on your deployment requirements and scale.
+
+## Embedded PostgreSQL
+
+The default configuration uses an embedded PostgreSQL instance running inside the Anchor container. This is ideal for:
+
+- Single-server deployments
+- Development and testing
+- Small to medium workloads
+- Simplified setup with minimal configuration
+
+### How It Works
+
+The Anchor Docker image is built on `postgres:18-alpine` and includes:
+
+1. PostgreSQL 18 database server
+2. Node.js runtime (for API and web services)
+3. Supervisord process manager
+
+When `PG_HOST` is empty, Anchor:
+- Initializes PostgreSQL in `/data/postgres`
+- Listens on `127.0.0.1:5432` (internal only)
+- Runs migrations automatically
+- Starts API and web services
+
+### Configuration
+
+<CodeGroup>
+```yaml Minimal (recommended)
+services:
+  anchor:
+    image: ghcr.io/zhfahim/anchor:latest
+    ports:
+      - "3000:3000"
+    volumes:
+      - anchor_data:/data
+
+volumes:
+  anchor_data:
+```
+
+```yaml Custom credentials
+services:
+  anchor:
+    image: ghcr.io/zhfahim/anchor:latest
+    ports:
+      - "3000:3000"
+    environment:
+      # Leave PG_HOST empty for embedded mode
+      - PG_USER=anchor
+      - PG_PASSWORD=secure-password
+      - PG_DATABASE=anchor
+    volumes:
+      - anchor_data:/data
+
+volumes:
+  anchor_data:
+```
+</CodeGroup>
+
+### Data Location
+
+All data is stored in the `/data` volume:
+
+```
+/data/
+├── postgres/          # PostgreSQL data directory (PGDATA)
+│   ├── base/
+│   ├── global/
+│   ├── pg_wal/
+│   └── ...
+└── .jwt_secret        # Auto-generated JWT secret
+```
+
+### Advantages
+
+- **Simple setup**: Single container, no external dependencies
+- **Auto-configured**: Credentials and initialization handled automatically
+- **Resource efficient**: Minimal overhead for small workloads
+- **Easy backups**: Single volume contains everything
+
+### Limitations
+
+- **No horizontal scaling**: Cannot run multiple Anchor instances
+- **Resource sharing**: Database and application share container resources
+- **Limited tuning**: PostgreSQL settings use container defaults
+- **Backup complexity**: Requires container shutdown for consistent backups
+
+## External PostgreSQL
+
+For production deployments, use a dedicated PostgreSQL server. This is ideal for:
+
+- High-availability setups
+- Horizontal scaling (multiple Anchor instances)
+- Managed database services (AWS RDS, Azure Database, etc.)
+- Advanced database tuning and monitoring
+- Easier backup and disaster recovery
+
+### Configuration
+
+<Steps>
+  <Step title="Set up PostgreSQL server">
+    Create a database and user for Anchor:
+
+    ```sql
+    CREATE USER anchor WITH PASSWORD 'secure-password';
+    CREATE DATABASE anchor OWNER anchor;
+    GRANT ALL PRIVILEGES ON DATABASE anchor TO anchor;
+    ```
+  </Step>
+
+  <Step title="Configure Anchor">
+    Set `PG_HOST` to your PostgreSQL server:
+
+    ```yaml docker-compose.yml
+    services:
+      anchor:
+        image: ghcr.io/zhfahim/anchor:latest
+        restart: unless-stopped
+        ports:
+          - "3000:3000"
+        environment:
+          - APP_URL=https://notes.example.com
+          - PG_HOST=postgres.example.com
+          - PG_PORT=5432
+          - PG_USER=anchor
+          - PG_PASSWORD=${PG_PASSWORD}
+          - PG_DATABASE=anchor
+        volumes:
+          - anchor_data:/data  # Still needed for JWT secret
+
+    volumes:
+      anchor_data:
+    ```
+  </Step>
+
+  <Step title="Start Anchor">
+    Anchor will connect to the external database and run migrations:
+
+    ```bash
+    docker compose up -d
+    ```
+
+    Check logs to verify connection:
+
+    ```bash
+    docker compose logs anchor | grep postgres
+    # Should see: [anchor] Using external Postgres: postgres.example.com:5432
+    ```
+  </Step>
+</Steps>
+
+### Docker Compose with External Database
+
+<CodeGroup>
+```yaml Separate PostgreSQL container
+services:
+  anchor:
+    image: ghcr.io/zhfahim/anchor:latest
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - APP_URL=https://notes.example.com
+      - PG_HOST=postgres
+      - PG_PORT=5432
+      - PG_USER=anchor
+      - PG_PASSWORD=${PG_PASSWORD}
+      - PG_DATABASE=anchor
+    volumes:
+      - anchor_data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=anchor
+      - POSTGRES_PASSWORD=${PG_PASSWORD}
+      - POSTGRES_DB=anchor
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U anchor"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  anchor_data:
+  postgres_data:
+```
+
+```yaml External managed database
+services:
+  anchor:
+    image: ghcr.io/zhfahim/anchor:latest
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - APP_URL=https://notes.example.com
+      - PG_HOST=postgres.us-east-1.rds.amazonaws.com
+      - PG_PORT=5432
+      - PG_USER=anchor
+      - PG_PASSWORD=${PG_PASSWORD}
+      - PG_DATABASE=anchor
+      - JWT_SECRET=${JWT_SECRET}
+    volumes:
+      - anchor_data:/data
+
+volumes:
+  anchor_data:
+```
+</CodeGroup>
+
+### PostgreSQL Version Requirements
+
+- **Minimum version**: PostgreSQL 12
+- **Recommended**: PostgreSQL 15 or 16
+- **Tested with**: PostgreSQL 18 (embedded)
+
+### Connection String Format
+
+Anchor constructs the connection string internally:
+
+```
+postgresql://PG_USER:PG_PASSWORD@PG_HOST:PG_PORT/PG_DATABASE
+```
+
+Example:
+```
+postgresql://anchor:secure-password@postgres.example.com:5432/anchor
+```
+
+## Migration Between Modes
+
+### From Embedded to External
+
+<Steps>
+  <Step title="Backup embedded database">
+    Export data using pg_dump:
+
+    ```bash
+    docker exec anchor pg_dump -U anchor -d anchor -h 127.0.0.1 > anchor_backup.sql
+    ```
+  </Step>
+
+  <Step title="Set up external PostgreSQL">
+    Create the database and user as shown in the external configuration section.
+  </Step>
+
+  <Step title="Import data">
+    Restore the backup to your external database:
+
+    ```bash
+    psql -h postgres.example.com -U anchor -d anchor < anchor_backup.sql
+    ```
+  </Step>
+
+  <Step title="Update configuration">
+    Modify `docker-compose.yml` to use external database:
+
+    ```yaml
+    environment:
+      - PG_HOST=postgres.example.com
+      - PG_USER=anchor
+      - PG_PASSWORD=${PG_PASSWORD}
+    ```
+  </Step>
+
+  <Step title="Restart Anchor">
+    ```bash
+    docker compose up -d
+    ```
+
+    The container will connect to the external database instead of starting embedded PostgreSQL.
+  </Step>
+</Steps>
+
+### From External to Embedded
+
+<Steps>
+  <Step title="Backup external database">
+    ```bash
+    pg_dump -h postgres.example.com -U anchor -d anchor > anchor_backup.sql
+    ```
+  </Step>
+
+  <Step title="Update configuration">
+    Remove or empty the `PG_HOST` variable:
+
+    ```yaml
+    environment:
+      # - PG_HOST=postgres.example.com  # Remove this line
+      - PG_USER=anchor
+      - PG_PASSWORD=password
+    ```
+  </Step>
+
+  <Step title="Start with embedded mode">
+    ```bash
+    docker compose down
+    docker compose up -d
+    ```
+  </Step>
+
+  <Step title="Import data">
+    ```bash
+    docker exec -i anchor psql -U anchor -d anchor -h 127.0.0.1 < anchor_backup.sql
+    ```
+  </Step>
+</Steps>
+
+## Database Maintenance
+
+### Backups
+
+<CodeGroup>
+```bash Embedded PostgreSQL
+# Backup
+docker exec anchor pg_dump -U anchor -d anchor -h 127.0.0.1 -F c -f /data/backup.dump
+
+# Copy from container
+docker cp anchor:/data/backup.dump ./anchor_backup_$(date +%Y%m%d).dump
+
+# Restore
+docker exec -i anchor pg_restore -U anchor -d anchor -h 127.0.0.1 -c < backup.dump
+```
+
+```bash External PostgreSQL
+# Backup
+pg_dump -h postgres.example.com -U anchor -d anchor -F c -f anchor_backup.dump
+
+# Restore
+pg_restore -h postgres.example.com -U anchor -d anchor -c anchor_backup.dump
+```
+</CodeGroup>
+
+### Monitoring
+
+<CodeGroup>
+```bash Check database size
+# Embedded
+docker exec anchor psql -U anchor -d anchor -h 127.0.0.1 -c "SELECT pg_size_pretty(pg_database_size('anchor'));"
+
+# External
+psql -h postgres.example.com -U anchor -d anchor -c "SELECT pg_size_pretty(pg_database_size('anchor'));"
+```
+
+```bash View active connections
+# Embedded
+docker exec anchor psql -U anchor -d anchor -h 127.0.0.1 -c "SELECT * FROM pg_stat_activity;"
+
+# External
+psql -h postgres.example.com -U anchor -d anchor -c "SELECT * FROM pg_stat_activity;"
+```
+</CodeGroup>
+
+## Performance Tuning
+
+### Embedded PostgreSQL
+
+Limited tuning available. Increase container resources:
+
+```yaml docker-compose.yml
+services:
+  anchor:
+    image: ghcr.io/zhfahim/anchor:latest
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 2G
+```
+
+### External PostgreSQL
+
+Full control over PostgreSQL configuration:
+
+```ini postgresql.conf
+max_connections = 100
+shared_buffers = 256MB
+effective_cache_size = 1GB
+maintenance_work_mem = 64MB
+checkpoint_completion_target = 0.9
+wal_buffers = 16MB
+default_statistics_target = 100
+random_page_cost = 1.1
+effective_io_concurrency = 200
+work_mem = 2621kB
+min_wal_size = 1GB
+max_wal_size = 4GB
+```
+
+## Troubleshooting
+
+### Connection refused errors
+
+```bash
+# Check if PostgreSQL is accessible
+docker exec anchor pg_isready -h postgres.example.com -p 5432 -U anchor
+
+# Verify network connectivity
+docker exec anchor ping postgres.example.com
+
+# Check Anchor logs
+docker compose logs anchor | grep -i postgres
+```
+
+### Migration failures
+
+```bash
+# View migration status
+docker exec anchor sh -c "cd /app/server && npx prisma migrate status"
+
+# Manually run migrations
+docker exec anchor sh -c "cd /app/server && npx prisma migrate deploy"
+```
+
+### Database corruption (embedded)
+
+```bash
+# Stop container
+docker compose down
+
+# Check PostgreSQL data
+docker run --rm -v anchor_data:/data alpine sh -c "ls -la /data/postgres"
+
+# If corrupted, restore from backup or start fresh
+docker volume rm anchor_data
+```
+
+## Comparison Table
+
+| Feature | Embedded PostgreSQL | External PostgreSQL |
+|---------|---------------------|---------------------|
+| **Setup complexity** | Minimal | Moderate |
+| **Configuration** | Auto-configured | Manual setup required |
+| **Container count** | 1 | 2+ |
+| **Horizontal scaling** | No | Yes |
+| **High availability** | No | Yes (with replicas) |
+| **Resource isolation** | Shared | Separate |
+| **Backup complexity** | Volume backup | Standard pg_dump |
+| **Managed services** | No | Yes (RDS, Azure, etc.) |
+| **Performance tuning** | Limited | Full control |
+| **Best for** | Small deployments | Production |
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Configuration" icon="gear" href="/self-hosting/configuration">
+    Learn about all configuration options
+  </Card>
+  <Card title="Updating" icon="arrow-up" href="/self-hosting/updating">
+    Keep your instance up to date
+  </Card>
+</CardGroup>

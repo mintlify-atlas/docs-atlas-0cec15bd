@@ -1,0 +1,232 @@
+---
+title: Getting Started
+description: Set up your local development environment for Anchor
+---
+
+This guide will help you set up Anchor for local development. Anchor is a monorepo containing three main components: server (NestJS), web (Next.js), and mobile (Flutter).
+
+## Prerequisites
+
+Before you begin, ensure you have the following installed:
+
+- **Node.js** 18+ (for server and web)
+- **pnpm** (recommended package manager)
+- **Docker & Docker Compose** (for database)
+- **Flutter SDK** (only if developing mobile app)
+- **Git**
+
+## Clone the Repository
+
+<Steps>
+  <Step title="Clone the repo">
+    ```bash
+    git clone https://github.com/zhfahim/anchor.git
+    cd anchor
+    ```
+  </Step>
+
+  <Step title="Review the structure">
+    The repository is organized as a monorepo:
+    ```
+    anchor/
+    ├── server/          # NestJS backend API
+    ├── web/             # Next.js web application
+    ├── mobile/          # Flutter mobile app
+    └── docker-compose.dev.yml
+    ```
+  </Step>
+</Steps>
+
+## Development Setup
+
+### Option 1: Full Stack with Docker (Recommended)
+
+The easiest way to get started is using Docker Compose for the entire stack:
+
+<Steps>
+  <Step title="Start all services">
+    ```bash
+    docker compose -f docker-compose.dev.yml up -d
+    ```
+    
+    This will start:
+    - PostgreSQL database on port 5432
+    - Server API on port 3001
+    - Web app on port 3000
+  </Step>
+
+  <Step title="Access the application">
+    Open your browser to [http://localhost:3000](http://localhost:3000)
+  </Step>
+</Steps>
+
+### Option 2: Manual Setup (More Control)
+
+For more control over individual services, you can run them manually:
+
+<Steps>
+  <Step title="Start the database">
+    ```bash
+    docker compose -f docker-compose.dev.yml up -d db
+    ```
+  </Step>
+
+  <Step title="Set up the server">
+    ```bash
+    cd server
+    pnpm install
+    ```
+    
+    Create a `.env` file in the `server/` directory:
+    ```env
+    DATABASE_URL="postgresql://anchor:password@localhost:5432/anchor?schema=public"
+    JWT_SECRET="supersecretkey"
+    PORT=3001
+    APP_URL="http://localhost:3000"
+    ```
+    
+    Generate Prisma client and run migrations:
+    ```bash
+    pnpm exec prisma generate
+    pnpm exec prisma migrate dev
+    ```
+    
+    Start the server:
+    ```bash
+    pnpm run start:dev
+    ```
+  </Step>
+
+  <Step title="Set up the web app">
+    In a new terminal:
+    ```bash
+    cd web
+    pnpm install
+    ```
+    
+    Create a `.env.local` file (optional):
+    ```env
+    SERVER_URL=http://localhost:3001
+    ```
+    
+    <Info>
+      The `SERVER_URL` is optional. By default, Next.js rewrites `/api/*` requests to `http://127.0.0.1:3001/api/*`.
+    </Info>
+    
+    Start the development server:
+    ```bash
+    pnpm dev
+    ```
+  </Step>
+
+  <Step title="Access the application">
+    Open [http://localhost:3000](http://localhost:3000) and create your first account!
+  </Step>
+</Steps>
+
+## Mobile Development (Optional)
+
+If you want to develop the mobile app:
+
+<Steps>
+  <Step title="Ensure server is running">
+    Make sure the server is running on port 3001 (see steps above)
+  </Step>
+
+  <Step title="Install dependencies">
+    ```bash
+    cd mobile
+    flutter pub get
+    ```
+  </Step>
+
+  <Step title="Run code generation">
+    Generate code for Riverpod, Drift, and JSON serialization:
+    ```bash
+    dart run build_runner build --delete-conflicting-outputs
+    ```
+  </Step>
+
+  <Step title="Run the app">
+    ```bash
+    flutter run
+    ```
+    
+    <Info>
+      **Server URL Configuration:**
+      - Android Emulator: `http://10.0.2.2:3001`
+      - iOS Simulator: `http://localhost:3001`
+      - Physical device: Use your computer's IP address
+    </Info>
+  </Step>
+</Steps>
+
+## Verify Installation
+
+To verify everything is working:
+
+1. **Server**: Visit [http://localhost:3001/api/health](http://localhost:3001/api/health)
+2. **Web**: Visit [http://localhost:3000](http://localhost:3000)
+3. **Database**: Connect with any PostgreSQL client:
+   - Host: `localhost:5432`
+   - Database: `anchor`
+   - User: `anchor`
+   - Password: `password`
+
+## Environment Variables
+
+The main environment variables you can configure:
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `APP_URL` | Base URL for the application | `http://localhost:3000` |
+| `JWT_SECRET` | Secret for JWT tokens | Auto-generated |
+| `PG_HOST` | PostgreSQL host | `localhost` |
+| `PG_USER` | PostgreSQL username | `anchor` |
+| `PG_PASSWORD` | PostgreSQL password | `password` |
+| `PG_DATABASE` | Database name | `anchor` |
+| `PG_PORT` | PostgreSQL port | `5432` |
+| `USER_SIGNUP` | Sign up mode: `disabled`, `enabled`, or `review` | (not set) |
+
+See `.env.example` in the repository root for a complete list.
+
+## Next Steps
+
+Now that your environment is set up:
+
+- Learn about the [architecture](/development/architecture) of Anchor
+- Read about [building](/development/building) for production
+- Check out the [contribution guidelines](/development/contributing)
+
+## Troubleshooting
+
+### Port already in use
+
+If you see errors about ports being in use:
+
+```bash
+# Stop all Docker services
+docker compose -f docker-compose.dev.yml down
+
+# Check what's using the port
+lsof -i :3000  # or :3001, :5432
+```
+
+### Database connection issues
+
+Ensure the database is healthy:
+
+```bash
+docker compose -f docker-compose.dev.yml ps
+```
+
+The `anchor-db-dev` container should show as "healthy".
+
+### Prisma migration errors
+
+Reset the database (⚠️ this will delete all data):
+
+```bash
+cd server
+pnpm exec prisma migrate reset
+```

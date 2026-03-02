@@ -1,0 +1,451 @@
+---
+title: OIDC Configuration
+description: Integrate Anchor with OpenID Connect identity providers for enterprise SSO
+---
+
+Anchor supports OpenID Connect (OIDC) authentication, enabling single sign-on with external identity providers like Keycloak, Auth0, Okta, Google, Azure AD, and more.
+
+## Overview
+
+OIDC authentication provides:
+
+- **Single Sign-On**: Users authenticate through your identity provider
+- **Automatic Account Linking**: Matches users by email and links OIDC identity
+- **Profile Sync**: Name and avatar are synchronized from the provider
+- **PKCE Support**: Works with public clients (no client secret required)
+- **Flexible Configuration**: Configure via environment variables or admin UI
+
+## Configuration Methods
+
+<Tabs>
+  <Tab title="Environment Variables">
+    Configure OIDC using environment variables in your `.env` file:
+    
+    ```bash .env
+    # Application URL for callbacks
+    APP_URL=http://localhost:3000
+    
+    # OIDC Configuration
+    OIDC_ENABLED=true
+    OIDC_PROVIDER_NAME="Pocket ID"
+    OIDC_ISSUER_URL=https://auth.example.com
+    OIDC_CLIENT_ID=your-client-id
+    OIDC_CLIENT_SECRET=your-client-secret  # Optional for PKCE
+    
+    # Optional: Hide local login form
+    DISABLE_INTERNAL_AUTH=false
+    ```
+    
+    <Note>
+    When OIDC settings are configured via environment variables, they cannot be changed through the admin UI.
+    </Note>
+  </Tab>
+  
+  <Tab title="Admin Panel">
+    Configure OIDC through the admin panel when environment variables are not set:
+    
+    <Steps>
+      <Step title="Navigate to Admin Settings">
+        Log in as an administrator and go to Settings → Authentication
+      </Step>
+      
+      <Step title="Enable OIDC">
+        Toggle OIDC authentication and fill in the provider details
+      </Step>
+      
+      <Step title="Save Configuration">
+        Save the settings. Changes take effect immediately.
+      </Step>
+    </Steps>
+    
+    <Warning>
+    If any OIDC environment variable is set (`OIDC_ENABLED`, `OIDC_ISSUER_URL`, or `OIDC_CLIENT_ID`), the admin UI will be locked.
+    </Warning>
+  </Tab>
+</Tabs>
+
+## Required Configuration
+
+| Parameter | Description | Required |
+|-----------|-------------|----------|
+| `OIDC_ENABLED` | Enable/disable OIDC authentication | Yes |
+| `OIDC_ISSUER_URL` | Your identity provider's issuer URL | Yes |
+| `OIDC_CLIENT_ID` | OAuth 2.0 client ID | Yes |
+| `OIDC_CLIENT_SECRET` | OAuth 2.0 client secret | No* |
+| `OIDC_PROVIDER_NAME` | Display name for the provider | No |
+| `DISABLE_INTERNAL_AUTH` | Hide local login form | No |
+| `APP_URL` | Base URL for callbacks | Yes |
+
+<Info>
+*Client secret is optional when using PKCE (Proof Key for Code Exchange) for public clients like mobile apps.
+</Info>
+
+## Callback URL
+
+Configure your identity provider with this callback URL:
+
+```
+{APP_URL}/api/auth/oidc/callback
+```
+
+**Examples:**
+- Development: `http://localhost:3000/api/auth/oidc/callback`
+- Production: `https://anchor.yourdomain.com/api/auth/oidc/callback`
+
+## Provider-Specific Setup
+
+<Tabs>
+  <Tab title="Pocket ID">
+    <Steps>
+      <Step title="Create OAuth Application">
+        In Pocket ID, navigate to Applications and create a new OAuth application.
+      </Step>
+      
+      <Step title="Configure Redirect URI">
+        Add the callback URL:
+        ```
+        http://localhost:3000/api/auth/oidc/callback
+        ```
+      </Step>
+      
+      <Step title="Get Credentials">
+        Copy the Client ID and optionally the Client Secret.
+      </Step>
+      
+      <Step title="Configure Anchor">
+        ```bash .env
+        OIDC_ENABLED=true
+        OIDC_PROVIDER_NAME="Pocket ID"
+        OIDC_ISSUER_URL=https://auth.pocketid.app
+        OIDC_CLIENT_ID=your-client-id
+        OIDC_CLIENT_SECRET=your-client-secret
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+  
+  <Tab title="Keycloak">
+    <Steps>
+      <Step title="Create Realm Client">
+        In Keycloak admin console, create a new OpenID Connect client.
+      </Step>
+      
+      <Step title="Configure Client Settings">
+        - **Client Protocol**: openid-connect
+        - **Access Type**: confidential (or public for PKCE)
+        - **Valid Redirect URIs**: `http://localhost:3000/api/auth/oidc/callback`
+        - **Standard Flow Enabled**: ON
+      </Step>
+      
+      <Step title="Get Issuer URL">
+        The issuer URL format:
+        ```
+        https://keycloak.example.com/realms/{realm-name}
+        ```
+      </Step>
+      
+      <Step title="Configure Anchor">
+        ```bash .env
+        OIDC_ENABLED=true
+        OIDC_PROVIDER_NAME="Keycloak"
+        OIDC_ISSUER_URL=https://keycloak.example.com/realms/master
+        OIDC_CLIENT_ID=anchor
+        OIDC_CLIENT_SECRET=your-client-secret
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+  
+  <Tab title="Auth0">
+    <Steps>
+      <Step title="Create Application">
+        In Auth0 dashboard, create a Regular Web Application.
+      </Step>
+      
+      <Step title="Configure URLs">
+        - **Allowed Callback URLs**: `http://localhost:3000/api/auth/oidc/callback`
+        - **Allowed Logout URLs**: `http://localhost:3000`
+      </Step>
+      
+      <Step title="Get Domain and Client ID">
+        Find these in your application settings.
+      </Step>
+      
+      <Step title="Configure Anchor">
+        ```bash .env
+        OIDC_ENABLED=true
+        OIDC_PROVIDER_NAME="Auth0"
+        OIDC_ISSUER_URL=https://your-tenant.auth0.com
+        OIDC_CLIENT_ID=your-client-id
+        OIDC_CLIENT_SECRET=your-client-secret
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+  
+  <Tab title="Google">
+    <Steps>
+      <Step title="Create OAuth 2.0 Client">
+        In Google Cloud Console, create OAuth 2.0 credentials.
+      </Step>
+      
+      <Step title="Configure Authorized Redirect URIs">
+        Add: `http://localhost:3000/api/auth/oidc/callback`
+      </Step>
+      
+      <Step title="Configure Anchor">
+        ```bash .env
+        OIDC_ENABLED=true
+        OIDC_PROVIDER_NAME="Google"
+        OIDC_ISSUER_URL=https://accounts.google.com
+        OIDC_CLIENT_ID=your-client-id.apps.googleusercontent.com
+        OIDC_CLIENT_SECRET=your-client-secret
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Authentication Flow
+
+<Steps>
+  <Step title="User initiates OIDC login">
+    The user clicks "Sign in with [Provider]" button, which redirects to:
+    ```
+    GET /api/auth/oidc/initiate?redirect=/dashboard
+    ```
+    
+    Optional `redirect` parameter specifies where to redirect after successful login.
+  </Step>
+  
+  <Step title="Authorization request">
+    Anchor generates:
+    - CSRF protection state token
+    - PKCE code challenge (if no client secret)
+    - Stores state in memory with redirect URL
+    
+    User is redirected to the identity provider's authorization endpoint.
+  </Step>
+  
+  <Step title="User authenticates">
+    The user logs in at the identity provider and grants consent.
+  </Step>
+  
+  <Step title="Callback with authorization code">
+    Provider redirects back to:
+    ```
+    GET /api/auth/oidc/callback?code=...&state=...
+    ```
+  </Step>
+  
+  <Step title="Token exchange">
+    Anchor:
+    1. Validates the state parameter
+    2. Exchanges authorization code for tokens
+    3. Fetches user information from provider
+    4. Extracts claims (email, name, subject, picture)
+  </Step>
+  
+  <Step title="User provisioning">
+    Anchor finds or creates the user:
+    
+    <Tabs>
+      <Tab title="Existing User by Subject">
+        User with matching `oidcSubject` is found and updated with latest profile info.
+      </Tab>
+      
+      <Tab title="Existing User by Email">
+        User with matching email is found. The OIDC subject is linked to this account.
+        
+        <Info>
+        This enables automatic account linking for existing local users.
+        </Info>
+      </Tab>
+      
+      <Tab title="New User">
+        A new user is created with:
+        - Email from OIDC claims
+        - Name from OIDC claims
+        - No password (OIDC-only)
+        - Profile picture downloaded from provider
+        - First user becomes admin
+      </Tab>
+    </Tabs>
+  </Step>
+  
+  <Step title="Generate app tokens">
+    Anchor creates its own access and refresh tokens for the user.
+  </Step>
+  
+  <Step title="Redirect to frontend">
+    User is redirected to:
+    ```
+    {APP_URL}/login?code={exchange_code}&redirect=/dashboard
+    ```
+    
+    The frontend exchanges the one-time code for actual tokens.
+  </Step>
+  
+  <Step title="Frontend token exchange">
+    ```typescript Frontend Exchange
+    POST /api/auth/oidc/exchange
+    Content-Type: application/json
+
+    {
+      "code": "exchange-code-from-url"
+    }
+    ```
+    
+    Response:
+    ```json
+    {
+      "access_token": "eyJhbGciOiJIUzI1NiIs...",
+      "refresh_token": "a8f5d234b9c1e7f3a2d6...",
+      "user": {
+        "id": "uuid",
+        "email": "user@example.com",
+        "name": "John Doe",
+        "profileImage": "/uploads/profiles/uuid-oidc-123.jpg",
+        "isAdmin": false,
+        "status": "active"
+      },
+      "redirectUrl": "/dashboard"
+    }
+    ```
+  </Step>
+</Steps>
+
+## Mobile Authentication
+
+For mobile apps, use the direct token exchange endpoint:
+
+```typescript Mobile Login
+POST /api/auth/oidc/exchange/mobile
+Content-Type: application/json
+
+{
+  "access_token": "idp-access-token-from-mobile-sdk"
+}
+```
+
+This endpoint accepts the identity provider's access token directly and returns Anchor tokens.
+
+## Account Linking Behavior
+
+<AccordionGroup>
+  <Accordion title="Automatic Linking" icon="link">
+    When a user logs in with OIDC and an account with the same email exists:
+    
+    - If the account has no OIDC subject → Link is created automatically
+    - If the account has a different OIDC subject → Error (email already linked)
+    - User can now authenticate with either local credentials or OIDC
+  </Accordion>
+  
+  <Accordion title="Password Management" icon="key">
+    Users created via OIDC have no password:
+    
+    - Cannot use local authentication endpoint
+    - Password change endpoint returns error
+    - Must authenticate through OIDC provider
+    - Linked accounts retain their password capability
+  </Accordion>
+  
+  <Accordion title="Profile Synchronization" icon="sync">
+    On each OIDC login:
+    
+    - Display name is updated from provider
+    - Profile picture is downloaded if provided
+    - Old OIDC-downloaded avatars are replaced
+    - Manually uploaded avatars are preserved
+  </Accordion>
+</AccordionGroup>
+
+## Disabling Local Authentication
+
+For SSO-only deployments, disable the local login form:
+
+```bash .env
+DISABLE_INTERNAL_AUTH=true
+```
+
+<Warning>
+Ensure OIDC is properly configured before disabling local auth, or you may lock yourself out.
+</Warning>
+
+## Required OIDC Claims
+
+Anchor requires these standard OIDC claims:
+
+| Claim | Source | Usage |
+|-------|--------|-------|
+| `sub` | ID token or userinfo | Unique user identifier |
+| `email` | ID token or userinfo | User's email address |
+| `name` | ID token or userinfo | Display name (fallback to username or email) |
+| `picture` | ID token or userinfo | Profile avatar URL (optional) |
+
+## Checking OIDC Configuration
+
+Get current OIDC settings:
+
+```bash Check Config
+curl http://localhost:3000/api/auth/oidc/config
+```
+
+Response:
+```json
+{
+  "enabled": true,
+  "providerName": "Pocket ID",
+  "issuerUrl": "https://auth.example.com",
+  "clientId": "your-client-id",
+  "disableInternalAuth": false
+}
+```
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Invalid or expired state" icon="triangle-exclamation">
+    **Cause**: State token expired (60 seconds) or invalid
+    
+    **Solution**: Try logging in again. Ensure system clocks are synchronized.
+  </Accordion>
+  
+  <Accordion title="Invalid or expired login code" icon="clock">
+    **Cause**: Exchange code expired (30 seconds) or already used
+    
+    **Solution**: Exchange codes are single-use. Return to login page and try again.
+  </Accordion>
+  
+  <Accordion title="Email already linked to different account" icon="link-slash">
+    **Cause**: Email exists with different OIDC subject
+    
+    **Solution**: Use the original OIDC provider or contact administrator to unlink.
+  </Accordion>
+  
+  <Accordion title="OIDC provider did not return required claims" icon="exclamation">
+    **Cause**: Provider missing `email` or `sub` claim
+    
+    **Solution**: Check identity provider configuration. Ensure email scope is requested.
+  </Accordion>
+</AccordionGroup>
+
+## Implementation Reference
+
+The OIDC implementation can be found in:
+
+- Controller: `server/src/auth/oidc/oidc.controller.ts`
+- Service: `server/src/auth/oidc/oidc.service.ts`
+- Config: `server/src/auth/oidc/oidc-config.service.ts`
+- User linking: `server/src/auth/oidc/oidc-user.service.ts`
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="User Management" icon="users-gear" href="/authentication/user-management">
+    Configure registration modes for OIDC users
+  </Card>
+  <Card title="Local Auth" icon="key" href="/authentication/local-auth">
+    Configure local authentication alongside OIDC
+  </Card>
+</CardGroup>

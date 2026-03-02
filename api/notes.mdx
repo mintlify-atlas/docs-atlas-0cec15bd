@@ -1,0 +1,685 @@
+---
+title: Notes
+description: Complete CRUD operations for notes with search, filtering, archiving, and trash management
+---
+
+<Note>
+All notes endpoints require authentication via JWT or API token.
+</Note>
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token (JWT or API token)
+</ParamField>
+
+## Create Note
+
+Create a new note with optional tags.
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/notes \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Meeting Notes",
+    "content": "Discuss Q2 objectives and team alignment",
+    "isPinned": false,
+    "isArchived": false,
+    "background": "#FFE5B4",
+    "tagIds": ["tag-uuid-1", "tag-uuid-2"]
+  }'
+```
+</RequestExample>
+
+<ParamField body="title" type="string" required>
+  Note title (cannot be empty)
+</ParamField>
+
+<ParamField body="content" type="string">
+  Note content (plain text or markdown)
+</ParamField>
+
+<ParamField body="isPinned" type="boolean" default={false}>
+  Pin note to top of list
+</ParamField>
+
+<ParamField body="isArchived" type="boolean" default={false}>
+  Archive note (hidden from main list)
+</ParamField>
+
+<ParamField body="background" type="string">
+  Background color (hex code or preset)
+</ParamField>
+
+<ParamField body="tagIds" type="string[]">
+  Array of tag UUIDs to associate with note
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "id": "note-uuid-123",
+  "title": "Meeting Notes",
+  "content": "Discuss Q2 objectives and team alignment",
+  "isPinned": false,
+  "isArchived": false,
+  "background": "#FFE5B4",
+  "state": "active",
+  "createdAt": "2026-03-02T10:30:00.000Z",
+  "updatedAt": "2026-03-02T10:30:00.000Z",
+  "userId": "user-uuid-456",
+  "tags": [
+    {
+      "id": "tag-uuid-1",
+      "name": "Work",
+      "color": "#3B82F6"
+    },
+    {
+      "id": "tag-uuid-2",
+      "name": "Meetings",
+      "color": "#10B981"
+    }
+  ],
+  "isOwner": true,
+  "permission": null
+}
+```
+</ResponseExample>
+
+## List Notes
+
+Retrieve all active notes (non-archived, non-trashed) with optional filtering.
+
+<RequestExample>
+```bash All Notes
+curl -X GET "http://localhost:3001/api/notes" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+```bash Search
+curl -X GET "http://localhost:3001/api/notes?search=meeting" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+```bash Filter by Tag
+curl -X GET "http://localhost:3001/api/notes?tagId=tag-uuid-1" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+```bash With Limit
+curl -X GET "http://localhost:3001/api/notes?limit=50" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+</RequestExample>
+
+<ParamField query="search" type="string">
+  Search in title and content (case-insensitive)
+</ParamField>
+
+<ParamField query="tagId" type="string">
+  Filter by tag UUID
+</ParamField>
+
+<ParamField query="limit" type="number" default={100}>
+  Maximum number of notes to return (1-100)
+</ParamField>
+
+<ResponseExample>
+```json
+[
+  {
+    "id": "note-uuid-123",
+    "title": "Meeting Notes",
+    "content": "Discuss Q2 objectives",
+    "isPinned": true,
+    "isArchived": false,
+    "background": null,
+    "state": "active",
+    "createdAt": "2026-03-02T10:30:00.000Z",
+    "updatedAt": "2026-03-02T10:30:00.000Z",
+    "userId": "user-uuid-456",
+    "tags": [
+      {
+        "id": "tag-uuid-1",
+        "name": "Work",
+        "color": "#3B82F6"
+      }
+    ],
+    "isOwner": true,
+    "permission": null,
+    "sharedWith": [
+      {
+        "id": "share-uuid-789",
+        "permission": "viewer",
+        "sharedWithUser": {
+          "id": "user-uuid-999",
+          "name": "John Collaborator",
+          "email": "john@example.com"
+        }
+      }
+    ]
+  },
+  {
+    "id": "note-uuid-456",
+    "title": "Shared Note",
+    "content": "Note shared with me",
+    "isPinned": false,
+    "isArchived": false,
+    "background": null,
+    "state": "active",
+    "createdAt": "2026-03-01T09:00:00.000Z",
+    "updatedAt": "2026-03-01T09:00:00.000Z",
+    "userId": "user-uuid-999",
+    "tags": [],
+    "isOwner": false,
+    "permission": "editor",
+    "sharedWith": []
+  }
+]
+```
+</ResponseExample>
+
+<Expandable title="Response Fields">
+  <ResponseField name="isOwner" type="boolean">
+    True if current user owns the note
+  </ResponseField>
+  
+  <ResponseField name="permission" type="string">
+    Current user's permission: `viewer`, `editor`, or `null` if owner
+  </ResponseField>
+  
+  <ResponseField name="sharedWith" type="array">
+    Only present if user is note owner. Lists all shares.
+  </ResponseField>
+</Expandable>
+
+<Note>
+Results are ordered by pinned status (pinned first), then by update date (newest first).
+</Note>
+
+## Get Note
+
+Retrieve a single note by ID.
+
+<RequestExample>
+```bash
+curl -X GET http://localhost:3001/api/notes/note-uuid-123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+</RequestExample>
+
+<ParamField path="id" type="string" required>
+  Note UUID
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "id": "note-uuid-123",
+  "title": "Meeting Notes",
+  "content": "Discuss Q2 objectives and team alignment",
+  "isPinned": false,
+  "isArchived": false,
+  "background": "#FFE5B4",
+  "state": "active",
+  "createdAt": "2026-03-02T10:30:00.000Z",
+  "updatedAt": "2026-03-02T10:30:00.000Z",
+  "userId": "user-uuid-456",
+  "tags": [
+    {
+      "id": "tag-uuid-1",
+      "name": "Work",
+      "color": "#3B82F6"
+    }
+  ],
+  "isOwner": true,
+  "permission": null
+}
+```
+</ResponseExample>
+
+### Error Responses
+
+```json 404 Not Found
+{
+  "statusCode": 404,
+  "message": "Note not found or access denied",
+  "error": "Not Found"
+}
+```
+
+## Update Note
+
+Update any field of a note. All fields are optional.
+
+<RequestExample>
+```bash
+curl -X PATCH http://localhost:3001/api/notes/note-uuid-123 \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Updated Meeting Notes",
+    "content": "New content here",
+    "isPinned": true,
+    "tagIds": ["tag-uuid-3"]
+  }'
+```
+</RequestExample>
+
+<ParamField path="id" type="string" required>
+  Note UUID
+</ParamField>
+
+<ParamField body="title" type="string">
+  Updated note title
+</ParamField>
+
+<ParamField body="content" type="string">
+  Updated note content
+</ParamField>
+
+<ParamField body="isPinned" type="boolean">
+  Pin/unpin note
+</ParamField>
+
+<ParamField body="isArchived" type="boolean">
+  Archive/unarchive note
+</ParamField>
+
+<ParamField body="background" type="string">
+  Updated background color
+</ParamField>
+
+<ParamField body="tagIds" type="string[]">
+  Updated array of tag UUIDs (replaces existing tags)
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "id": "note-uuid-123",
+  "title": "Updated Meeting Notes",
+  "content": "New content here",
+  "isPinned": true,
+  "isArchived": false,
+  "background": "#FFE5B4",
+  "state": "active",
+  "createdAt": "2026-03-02T10:30:00.000Z",
+  "updatedAt": "2026-03-02T11:00:00.000Z",
+  "userId": "user-uuid-456",
+  "tags": [
+    {
+      "id": "tag-uuid-3",
+      "name": "Important",
+      "color": "#EF4444"
+    }
+  ],
+  "isOwner": true,
+  "permission": null
+}
+```
+</ResponseExample>
+
+<Note>
+Users with `editor` permission can update shared notes, but only owners can modify sharing settings.
+</Note>
+
+## Delete Note (Move to Trash)
+
+Soft-delete a note by moving it to trash.
+
+<RequestExample>
+```bash
+curl -X DELETE http://localhost:3001/api/notes/note-uuid-123 \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+</RequestExample>
+
+<ParamField path="id" type="string" required>
+  Note UUID
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "id": "note-uuid-123",
+  "title": "Meeting Notes",
+  "content": "Discuss Q2 objectives",
+  "isPinned": false,
+  "isArchived": false,
+  "background": null,
+  "state": "trashed",
+  "createdAt": "2026-03-02T10:30:00.000Z",
+  "updatedAt": "2026-03-02T12:00:00.000Z",
+  "userId": "user-uuid-456",
+  "tags": [],
+  "isOwner": true,
+  "permission": null
+}
+```
+</ResponseExample>
+
+## Restore Note
+
+Restore a trashed note to active state.
+
+<RequestExample>
+```bash
+curl -X PATCH http://localhost:3001/api/notes/note-uuid-123/restore \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+</RequestExample>
+
+<ParamField path="id" type="string" required>
+  Note UUID
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "id": "note-uuid-123",
+  "title": "Meeting Notes",
+  "content": "Discuss Q2 objectives",
+  "isPinned": false,
+  "isArchived": false,
+  "background": null,
+  "state": "active",
+  "createdAt": "2026-03-02T10:30:00.000Z",
+  "updatedAt": "2026-03-02T12:30:00.000Z",
+  "userId": "user-uuid-456",
+  "tags": [],
+  "isOwner": true,
+  "permission": null
+}
+```
+</ResponseExample>
+
+## Permanent Delete
+
+Permanently delete a note. This action cannot be undone.
+
+<RequestExample>
+```bash
+curl -X DELETE http://localhost:3001/api/notes/note-uuid-123/permanent \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+</RequestExample>
+
+<ParamField path="id" type="string" required>
+  Note UUID
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "message": "Note permanently deleted"
+}
+```
+</ResponseExample>
+
+<Warning>
+Permanent deletion removes the note and all associated shares. This action is irreversible.
+</Warning>
+
+## List Trashed Notes
+
+Retrieve all notes in trash.
+
+<RequestExample>
+```bash
+curl -X GET http://localhost:3001/api/notes/trash \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+</RequestExample>
+
+<ResponseExample>
+```json
+[
+  {
+    "id": "note-uuid-789",
+    "title": "Old Note",
+    "content": "No longer needed",
+    "isPinned": false,
+    "isArchived": false,
+    "background": null,
+    "state": "trashed",
+    "createdAt": "2026-02-28T09:00:00.000Z",
+    "updatedAt": "2026-03-01T10:00:00.000Z",
+    "userId": "user-uuid-456",
+    "tags": [],
+    "isOwner": true,
+    "permission": null
+  }
+]
+```
+</ResponseExample>
+
+## List Archived Notes
+
+Retrieve all archived notes.
+
+<RequestExample>
+```bash
+curl -X GET http://localhost:3001/api/notes/archive \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+</RequestExample>
+
+<ResponseExample>
+```json
+[
+  {
+    "id": "note-uuid-321",
+    "title": "Archived Reference",
+    "content": "Important but not active",
+    "isPinned": false,
+    "isArchived": true,
+    "background": null,
+    "state": "active",
+    "createdAt": "2026-01-15T09:00:00.000Z",
+    "updatedAt": "2026-02-20T10:00:00.000Z",
+    "userId": "user-uuid-456",
+    "tags": [
+      {
+        "id": "tag-uuid-5",
+        "name": "Reference",
+        "color": "#8B5CF6"
+      }
+    ],
+    "isOwner": true,
+    "permission": null
+  }
+]
+```
+</ResponseExample>
+
+## Bulk Delete
+
+Move multiple notes to trash at once.
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/notes/bulk/delete \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "noteIds": ["note-uuid-1", "note-uuid-2", "note-uuid-3"]
+  }'
+```
+</RequestExample>
+
+<ParamField body="noteIds" type="string[]" required>
+  Array of note UUIDs to delete (cannot be empty)
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "count": 3
+}
+```
+</ResponseExample>
+
+<ResponseField name="count" type="number">
+  Number of notes successfully moved to trash
+</ResponseField>
+
+## Bulk Archive
+
+Archive multiple notes at once.
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/notes/bulk/archive \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "noteIds": ["note-uuid-4", "note-uuid-5"]
+  }'
+```
+</RequestExample>
+
+<ParamField body="noteIds" type="string[]" required>
+  Array of note UUIDs to archive (cannot be empty)
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "count": 2
+}
+```
+</ResponseExample>
+
+<ResponseField name="count" type="number">
+  Number of notes successfully archived
+</ResponseField>
+
+## Sync Notes
+
+Advanced endpoint for offline-first clients to synchronize local changes with the server.
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/notes/sync \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "lastSyncedAt": "2026-03-02T10:00:00.000Z",
+    "changes": [
+      {
+        "id": "note-uuid-local-1",
+        "title": "New Note",
+        "content": "Created offline",
+        "isPinned": false,
+        "state": "active",
+        "updatedAt": "2026-03-02T11:00:00.000Z",
+        "tagIds": []
+      },
+      {
+        "id": "note-uuid-123",
+        "title": "Updated Note",
+        "content": "Modified offline",
+        "state": "active",
+        "updatedAt": "2026-03-02T11:30:00.000Z"
+      }
+    ]
+  }'
+```
+</RequestExample>
+
+<ParamField body="lastSyncedAt" type="string">
+  ISO 8601 timestamp of last sync (optional for initial sync)
+</ParamField>
+
+<ParamField body="changes" type="array">
+  Array of note changes to sync (optional)
+</ParamField>
+
+<Expandable title="Change Object Fields">
+  <ParamField body="changes[].id" type="string" required>
+    Note UUID (can be client-generated)
+  </ParamField>
+  
+  <ParamField body="changes[].title" type="string" required>
+    Note title
+  </ParamField>
+  
+  <ParamField body="changes[].content" type="string">
+    Note content
+  </ParamField>
+  
+  <ParamField body="changes[].isPinned" type="boolean">
+    Pin status
+  </ParamField>
+  
+  <ParamField body="changes[].isArchived" type="boolean">
+    Archive status
+  </ParamField>
+  
+  <ParamField body="changes[].background" type="string">
+    Background color
+  </ParamField>
+  
+  <ParamField body="changes[].state" type="string">
+    Note state: `active`, `trashed`, or `deleted`
+  </ParamField>
+  
+  <ParamField body="changes[].tagIds" type="string[]">
+    Associated tag UUIDs
+  </ParamField>
+  
+  <ParamField body="changes[].updatedAt" type="string" required>
+    ISO 8601 timestamp of change
+  </ParamField>
+</Expandable>
+
+<ResponseExample>
+```json
+{
+  "serverNotes": [
+    {
+      "id": "note-uuid-123",
+      "title": "Server Version",
+      "content": "Modified on server",
+      "isPinned": false,
+      "isArchived": false,
+      "background": null,
+      "state": "active",
+      "createdAt": "2026-03-02T10:30:00.000Z",
+      "updatedAt": "2026-03-02T11:45:00.000Z",
+      "userId": "user-uuid-456",
+      "tags": [],
+      "isOwner": true,
+      "permission": null
+    }
+  ],
+  "conflicts": [
+    {
+      "clientNote": {
+        "id": "note-uuid-123",
+        "title": "Updated Note",
+        "updatedAt": "2026-03-02T11:30:00.000Z"
+      },
+      "serverNote": {
+        "id": "note-uuid-123",
+        "title": "Server Version",
+        "updatedAt": "2026-03-02T11:45:00.000Z"
+      }
+    }
+  ]
+}
+```
+</ResponseExample>
+
+<ResponseField name="serverNotes" type="array">
+  Notes modified on server since lastSyncedAt
+</ResponseField>
+
+<ResponseField name="conflicts" type="array">
+  Notes with conflicting changes requiring conflict resolution
+</ResponseField>
+
+<Note>
+The sync endpoint handles three-way merge logic. Client should resolve conflicts by choosing client, server, or merged version.
+</Note>

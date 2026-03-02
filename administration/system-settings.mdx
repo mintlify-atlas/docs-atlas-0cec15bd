@@ -1,0 +1,450 @@
+---
+title: System Settings
+description: Configure registration modes and authentication settings
+---
+
+Anchor provides flexible system settings that control user registration, authentication methods, and access policies. These settings allow you to customize Anchor for different deployment scenarios.
+
+## Registration Settings
+
+### Registration Modes
+
+Anchor supports three registration modes:
+
+<CardGroup cols={3}>
+  <Card title="Enabled" icon="user-plus">
+    Anyone can register and immediately access the system
+  </Card>
+  
+  <Card title="Review" icon="user-check">
+    New registrations require admin approval before access
+  </Card>
+  
+  <Card title="Disabled" icon="user-slash">
+    New user registration is completely disabled
+  </Card>
+</CardGroup>
+
+### Viewing Registration Settings
+
+Get the current registration configuration:
+
+```bash
+GET /api/admin/settings/registration
+```
+
+**Response:**
+```json
+{
+  "mode": "review"
+}
+```
+
+The `mode` field indicates the current registration policy.
+
+### Updating Registration Mode
+
+Change the registration mode:
+
+```bash
+PATCH /api/admin/settings/registration
+```
+
+**Request Body:**
+```json
+{
+  "mode": "review"
+}
+```
+
+**Valid Values:**
+- `"enabled"` - Open registration
+- `"review"` - Requires admin approval
+- `"disabled"` - No new registrations
+
+**Response:**
+```json
+{
+  "mode": "review"
+}
+```
+
+<Note>
+  The registration mode only affects new registrations. Existing users can continue to log in regardless of the setting.
+</Note>
+
+## Registration Mode Details
+
+### Enabled Mode
+
+<Steps>
+  <Step title="User Registers">
+    User fills out registration form with email, password, and name.
+  </Step>
+  
+  <Step title="Account Created">
+    Account is created with `status: active` immediately.
+  </Step>
+  
+  <Step title="Instant Access">
+    User can log in right away without waiting for approval.
+  </Step>
+</Steps>
+
+**Use Cases:**
+- Public Anchor instances
+- Internal company deployments with trusted networks
+- Personal or family instances
+
+<Warning>
+  With open registration, anyone who can access your Anchor instance can create an account. Ensure this aligns with your security requirements.
+</Warning>
+
+### Review Mode
+
+<Steps>
+  <Step title="User Registers">
+    User submits registration with email, password, and name.
+  </Step>
+  
+  <Step title="Pending Status">
+    Account is created with `status: pending`.
+  </Step>
+  
+  <Step title="Admin Reviews">
+    Admins see the pending registration in the admin panel.
+  </Step>
+  
+  <Step title="Approval Decision">
+    Admin approves or rejects the registration.
+  </Step>
+  
+  <Step title="Access Granted/Denied">
+    Approved users can log in; rejected users are deleted.
+  </Step>
+</Steps>
+
+**Use Cases:**
+- Private communities or organizations
+- Instances requiring identity verification
+- Controlling system growth and resource usage
+
+<Note>
+  Review mode provides a balance between accessibility and control. Users can self-register, but admins maintain oversight.
+</Note>
+
+### Disabled Mode
+
+<Steps>
+  <Step title="Registration Blocked">
+    The registration form is disabled or returns an error.
+  </Step>
+  
+  <Step title="Admin Creates Users">
+    Only admins can create new user accounts manually.
+  </Step>
+  
+  <Step title="Controlled Access">
+    Every user is explicitly created by an admin.
+  </Step>
+</Steps>
+
+**Use Cases:**
+- Fully private instances
+- Organizations with strict access control
+- Migration scenarios where you're importing existing users
+
+<Warning>
+  With registration disabled, you must manually create accounts for all users via the admin API.
+</Warning>
+
+## OpenID Connect (OIDC) Settings
+
+Anchor supports OIDC for single sign-on with external identity providers.
+
+### Viewing OIDC Configuration
+
+```bash
+GET /api/admin/settings/oidc
+```
+
+**Response:**
+```json
+{
+  "enabled": true,
+  "providerName": "Okta",
+  "issuerUrl": "https://example.okta.com",
+  "clientId": "abc123xyz",
+  "hasClientSecret": true,
+  "disableInternalAuth": false
+}
+```
+
+**Fields:**
+- `enabled`: Whether OIDC authentication is active
+- `providerName`: Display name for the identity provider
+- `issuerUrl`: OIDC issuer/discovery URL
+- `clientId`: OAuth 2.0 client identifier
+- `hasClientSecret`: Whether a client secret is configured (actual secret is never returned)
+- `disableInternalAuth`: Whether local username/password login is disabled
+
+### Updating OIDC Settings
+
+```bash
+PATCH /api/admin/settings/oidc
+```
+
+**Request Body:**
+```json
+{
+  "enabled": true,
+  "providerName": "Okta",
+  "issuerUrl": "https://example.okta.com",
+  "clientId": "abc123xyz",
+  "clientSecret": "super-secret-value",
+  "disableInternalAuth": false
+}
+```
+
+**All Fields Optional:**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `enabled` | boolean | Enable/disable OIDC authentication |
+| `providerName` | string | Provider display name (e.g., "Google", "Okta") |
+| `issuerUrl` | string | OIDC issuer URL (must be valid URL) |
+| `clientId` | string | OAuth 2.0 client ID |
+| `clientSecret` | string | OAuth 2.0 client secret |
+| `clearClientSecret` | boolean | Set to `true` to remove the stored secret |
+| `disableInternalAuth` | boolean | Disable local password authentication |
+
+**Response:**
+```json
+{
+  "enabled": true,
+  "providerName": "Okta",
+  "issuerUrl": "https://example.okta.com",
+  "clientId": "abc123xyz",
+  "hasClientSecret": true,
+  "disableInternalAuth": false
+}
+```
+
+### OIDC Configuration Steps
+
+<Steps>
+  <Step title="Configure Your Identity Provider">
+    Set up an OAuth 2.0 / OIDC application in your identity provider (Google, Okta, Auth0, etc.).
+    
+    Configure the redirect URI to:
+    ```
+    https://your-anchor-instance.com/auth/oidc/callback
+    ```
+  </Step>
+  
+  <Step title="Obtain Credentials">
+    Get the following from your identity provider:
+    - Issuer URL (discovery endpoint)
+    - Client ID
+    - Client Secret
+  </Step>
+  
+  <Step title="Update Anchor Configuration">
+    Use the PATCH endpoint to configure OIDC settings:
+    
+    ```bash
+    curl -X PATCH https://anchor.example.com/api/admin/settings/oidc \
+      -H "Authorization: Bearer YOUR_JWT_TOKEN" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "enabled": true,
+        "providerName": "Your Provider",
+        "issuerUrl": "https://provider.com",
+        "clientId": "your-client-id",
+        "clientSecret": "your-client-secret"
+      }'
+    ```
+  </Step>
+  
+  <Step title="Test Authentication">
+    Verify that users can log in via OIDC. Check that user accounts are created with the correct email and name.
+  </Step>
+</Steps>
+
+### Managing Client Secrets
+
+**Updating the Secret:**
+
+Simply include the new `clientSecret` in your PATCH request:
+
+```json
+{
+  "clientSecret": "new-secret-value"
+}
+```
+
+**Clearing the Secret:**
+
+To remove the stored client secret:
+
+```json
+{
+  "clearClientSecret": true
+}
+```
+
+<Note>
+  The client secret is stored securely and never returned by the API. The `hasClientSecret` boolean indicates whether one is configured.
+</Note>
+
+### Disabling Internal Authentication
+
+When you set `disableInternalAuth: true`:
+
+- Local username/password login is disabled
+- Users can only authenticate via OIDC
+- Admin users may still have fallback access (check your deployment configuration)
+
+<Warning>
+  Before disabling internal authentication, ensure OIDC is properly configured and tested. Otherwise, you may lock yourself out of the system.
+</Warning>
+
+**Recommended Approach:**
+
+<Steps>
+  <Step title="Configure OIDC">
+    Set up OIDC with `enabled: true` and `disableInternalAuth: false`.
+  </Step>
+  
+  <Step title="Test Thoroughly">
+    Verify that OIDC login works correctly for your users.
+  </Step>
+  
+  <Step title="Keep Local Backup">
+    Ensure at least one admin account has a working password.
+  </Step>
+  
+  <Step title="Disable Internal Auth">
+    Only after confirming OIDC works, set `disableInternalAuth: true`.
+  </Step>
+</Steps>
+
+## Authentication Method Indicators
+
+When listing users, the API indicates how each user authenticated:
+
+```json
+{
+  "id": "user-123",
+  "email": "user@example.com",
+  "authMethod": "oidc"
+}
+```
+
+**Auth Methods:**
+- `"local"`: User registered with email/password
+- `"oidc"`: User authenticated via OIDC provider
+
+The auth method is determined by the presence of an `oidcSubject` field (server/src/admin/admin.service.ts:82).
+
+## Configuration Examples
+
+### Open Public Instance
+
+```json
+{
+  "registration": {
+    "mode": "enabled"
+  },
+  "oidc": {
+    "enabled": false
+  }
+}
+```
+
+Anyone can register with email/password and access the system immediately.
+
+### Private Organization (OIDC Only)
+
+```json
+{
+  "registration": {
+    "mode": "disabled"
+  },
+  "oidc": {
+    "enabled": true,
+    "providerName": "Company SSO",
+    "issuerUrl": "https://sso.company.com",
+    "clientId": "anchor-client",
+    "disableInternalAuth": true
+  }
+}
+```
+
+Users can only authenticate via company SSO. No self-registration or local passwords.
+
+### Moderated Community
+
+```json
+{
+  "registration": {
+    "mode": "review"
+  },
+  "oidc": {
+    "enabled": false
+  }
+}
+```
+
+Users can register, but admins must approve before they can access the system.
+
+### Hybrid Authentication
+
+```json
+{
+  "registration": {
+    "mode": "enabled"
+  },
+  "oidc": {
+    "enabled": true,
+    "providerName": "Google",
+    "issuerUrl": "https://accounts.google.com",
+    "clientId": "google-client-id",
+    "disableInternalAuth": false
+  }
+}
+```
+
+Users can choose to register with email/password or authenticate via Google SSO.
+
+## Security Recommendations
+
+<CardGroup cols={2}>
+  <Card title="Use HTTPS" icon="lock">
+    Always run Anchor over HTTPS, especially when using OIDC or collecting passwords
+  </Card>
+  
+  <Card title="Secure Client Secrets" icon="key">
+    Store OIDC client secrets securely and rotate them periodically
+  </Card>
+  
+  <Card title="Review Pending Users" icon="clipboard-check">
+    Regularly check and process pending registrations in review mode
+  </Card>
+  
+  <Card title="Test Before Disabling" icon="vial">
+    Thoroughly test OIDC before disabling internal authentication
+  </Card>
+</CardGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="User Approval" icon="user-check" href="./user-approval">
+    Learn how to manage pending user registrations
+  </Card>
+  
+  <Card title="Admin Panel" icon="user-shield" href="./admin-panel">
+    Explore all admin panel capabilities
+  </Card>
+</CardGroup>

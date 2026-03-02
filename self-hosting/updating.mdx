@@ -1,0 +1,474 @@
+---
+title: Updating Anchor
+description: Keep your self-hosted Anchor instance up to date with the latest features and security fixes
+---
+
+Anchor releases updates regularly with new features, improvements, and security fixes. This guide covers how to safely update your self-hosted instance.
+
+## Update Process
+
+The update process varies slightly depending on whether you're using the pre-built image or building from source.
+
+### Pre-built Image
+
+For deployments using `ghcr.io/zhfahim/anchor:latest`:
+
+<Steps>
+  <Step title="Backup your data">
+    Always backup before updating:
+
+    <CodeGroup>
+    ```bash Volume backup
+    # Create backup directory
+    mkdir -p ~/anchor-backups
+
+    # Stop Anchor (optional, for consistent backup)
+    docker compose down
+
+    # Backup data volume
+    docker run --rm \
+      -v anchor_data:/data \
+      -v ~/anchor-backups:/backup \
+      alpine tar czf /backup/anchor-data-$(date +%Y%m%d-%H%M%S).tar.gz -C /data .
+    ```
+
+    ```bash Database backup (embedded)
+    # Backup embedded PostgreSQL (if using)
+    docker exec anchor pg_dump -U anchor -d anchor -h 127.0.0.1 -F c \
+      > ~/anchor-backups/anchor-db-$(date +%Y%m%d-%H%M%S).dump
+    ```
+
+    ```bash Database backup (external)
+    # Backup external PostgreSQL
+    pg_dump -h postgres.example.com -U anchor -d anchor -F c \
+      > ~/anchor-backups/anchor-db-$(date +%Y%m%d-%H%M%S).dump
+    ```
+    </CodeGroup>
+
+    <Note>
+      The `/data` volume contains your JWT secret. Always include it in backups.
+    </Note>
+  </Step>
+
+  <Step title="Pull the latest image">
+    Download the newest version:
+
+    ```bash
+    docker compose pull anchor
+    ```
+
+    This pulls the `:latest` tag or whatever tag you specified in your `docker-compose.yml`.
+  </Step>
+
+  <Step title="Stop the current container">
+    ```bash
+    docker compose down
+    ```
+
+    <Note>
+      Your data persists in the volume and won't be deleted.
+    </Note>
+  </Step>
+
+  <Step title="Start the updated container">
+    ```bash
+    docker compose up -d
+    ```
+
+    The container will:
+    1. Start with the new image
+    2. Connect to the database (embedded or external)
+    3. Automatically run any pending migrations
+    4. Start the API and web services
+  </Step>
+
+  <Step title="Verify the update">
+    Check logs to ensure successful startup:
+
+    ```bash
+    docker compose logs -f anchor
+    ```
+
+    Look for:
+    - `[anchor] Postgres ready`
+    - `[anchor] Running migrations...`
+    - No error messages
+    - Health check passing
+
+    ```bash
+    # Check container health
+    docker ps
+    # Should show "healthy" status
+    ```
+  </Step>
+</Steps>
+
+### Building from Source
+
+For deployments building from the repository:
+
+<Steps>
+  <Step title="Backup your data">
+    Same as pre-built image (see above).
+  </Step>
+
+  <Step title="Pull latest source code">
+    ```bash
+    cd anchor
+    git pull origin main
+    ```
+
+    Check for breaking changes:
+
+    ```bash
+    git log --oneline -10
+    ```
+  </Step>
+
+  <Step title="Rebuild and restart">
+    ```bash
+    docker compose down
+    docker compose build --no-cache
+    docker compose up -d
+    ```
+
+    The `--no-cache` flag ensures a clean build with all updates.
+  </Step>
+
+  <Step title="Verify the update">
+    ```bash
+    docker compose logs -f anchor
+    ```
+  </Step>
+</Steps>
+
+## Version Pinning
+
+For production, consider pinning to specific versions instead of using `:latest`:
+
+```yaml docker-compose.yml
+services:
+  anchor:
+    image: ghcr.io/zhfahim/anchor:v1.2.3  # Pin to specific version
+    # or
+    image: ghcr.io/zhfahim/anchor:1.2     # Pin to minor version
+```
+
+### Finding Available Versions
+
+<CodeGroup>
+```bash GitHub Releases
+# Visit the releases page
+open https://github.com/zhfahim/anchor/releases
+```
+
+```bash Docker tags
+# View available image tags
+docker run --rm \
+  curlimages/curl:latest \
+  -s "https://api.github.com/repos/zhfahim/anchor/tags" \
+  | grep '"name"'
+```
+</CodeGroup>
+
+### Updating from Pinned Version
+
+<Steps>
+  <Step title="Update version in docker-compose.yml">
+    ```yaml docker-compose.yml
+    services:
+      anchor:
+        image: ghcr.io/zhfahim/anchor:v1.3.0  # Update version
+    ```
+  </Step>
+
+  <Step title="Apply update">
+    ```bash
+    docker compose pull anchor
+    docker compose up -d
+    ```
+  </Step>
+</Steps>
+
+## Database Migrations
+
+Anchor automatically runs database migrations on startup using Prisma Migrate.
+
+### How Migrations Work
+
+1. Container starts
+2. Entrypoint script connects to database
+3. Runs: `prisma migrate deploy`
+4. Applies any pending migrations
+5. Starts application services
+
+From `docker-entrypoint.sh`:
+
+```bash
+echo "[anchor] Running migrations..."
+cd /app/server
+./node_modules/.bin/prisma migrate deploy
+```
+
+### Manual Migration
+
+If you need to run migrations manually:
+
+```bash
+# Check migration status
+docker exec anchor sh -c "cd /app/server && npx prisma migrate status"
+
+# Apply pending migrations
+docker exec anchor sh -c "cd /app/server && npx prisma migrate deploy"
+
+# View migration history
+docker exec anchor sh -c "cd /app/server && ls prisma/migrations"
+```
+
+### Rolling Back Migrations
+
+Prisma Migrate doesn't support automatic rollbacks. To revert:
+
+<Steps>
+  <Step title="Stop Anchor">
+    ```bash
+    docker compose down
+    ```
+  </Step>
+
+  <Step title="Restore database backup">
+    <CodeGroup>
+    ```bash Embedded PostgreSQL
+    docker compose up -d
+    docker exec -i anchor pg_restore -U anchor -d anchor -h 127.0.0.1 -c \
+      < ~/anchor-backups/anchor-db-20240115.dump
+    docker compose down
+    ```
+
+    ```bash External PostgreSQL
+    pg_restore -h postgres.example.com -U anchor -d anchor -c \
+      ~/anchor-backups/anchor-db-20240115.dump
+    ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Revert to previous image">
+    ```yaml docker-compose.yml
+    services:
+      anchor:
+        image: ghcr.io/zhfahim/anchor:v1.2.0  # Previous version
+    ```
+
+    ```bash
+    docker compose pull anchor
+    docker compose up -d
+    ```
+  </Step>
+</Steps>
+
+<Warning>
+  Always test updates in a staging environment before applying to production.
+</Warning>
+
+## Update Checklist
+
+Before updating:
+
+- [ ] Backup `/data` volume
+- [ ] Backup database (pg_dump)
+- [ ] Review release notes for breaking changes
+- [ ] Note current version (check logs or container tag)
+- [ ] Test in staging environment (if available)
+- [ ] Schedule maintenance window (if needed)
+- [ ] Verify sufficient disk space
+
+After updating:
+
+- [ ] Check logs for errors
+- [ ] Verify health check passes
+- [ ] Test login and core functionality
+- [ ] Verify sync works (create/edit note)
+- [ ] Check admin panel (if applicable)
+- [ ] Monitor for 24-48 hours
+
+## Automated Updates
+
+### Using Watchtower
+
+Automatically update containers when new images are available:
+
+```yaml docker-compose.yml
+services:
+  anchor:
+    image: ghcr.io/zhfahim/anchor:latest
+    # ... anchor config ...
+
+  watchtower:
+    image: containrrr/watchtower
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WATCHTOWER_CLEANUP=true
+      - WATCHTOWER_POLL_INTERVAL=86400  # Check daily
+      - WATCHTOWER_INCLUDE_STOPPED=false
+    command: anchor  # Only watch anchor container
+```
+
+<Warning>
+  Automatic updates can cause unexpected downtime. Only use in non-critical environments or with extensive monitoring.
+</Warning>
+
+### Using Renovate
+
+Automatically create PRs for version updates in your infrastructure repo:
+
+```json renovate.json
+{
+  "extends": ["config:base"],
+  "docker": {
+    "enabled": true
+  },
+  "packageRules": [
+    {
+      "matchPackageNames": ["ghcr.io/zhfahim/anchor"],
+      "schedule": ["before 3am on Monday"]
+    }
+  ]
+}
+```
+
+## Zero-Downtime Updates
+
+For high-availability deployments:
+
+<Steps>
+  <Step title="Use external database">
+    Required for multi-instance deployments:
+
+    ```yaml docker-compose.yml
+    environment:
+      - PG_HOST=postgres.example.com
+    ```
+  </Step>
+
+  <Step title="Run multiple Anchor instances">
+    Behind a load balancer:
+
+    ```yaml docker-compose.yml
+    services:
+      anchor-1:
+        image: ghcr.io/zhfahim/anchor:latest
+        environment:
+          - PG_HOST=postgres
+
+      anchor-2:
+        image: ghcr.io/zhfahim/anchor:latest
+        environment:
+          - PG_HOST=postgres
+
+      nginx:
+        image: nginx:alpine
+        # Load balancer config
+    ```
+  </Step>
+
+  <Step title="Rolling update">
+    Update instances one at a time:
+
+    ```bash
+    # Update instance 1
+    docker compose stop anchor-1
+    docker compose pull anchor-1
+    docker compose up -d anchor-1
+
+    # Wait for health check
+    sleep 30
+
+    # Update instance 2
+    docker compose stop anchor-2
+    docker compose pull anchor-2
+    docker compose up -d anchor-2
+    ```
+  </Step>
+</Steps>
+
+## Troubleshooting Updates
+
+### Update fails to start
+
+```bash
+# View detailed logs
+docker compose logs anchor
+
+# Check migration errors
+docker compose logs anchor | grep -i migration
+
+# Verify database connection
+docker exec anchor pg_isready -h 127.0.0.1 -p 5432 -U anchor
+```
+
+### Data loss concerns
+
+```bash
+# Verify volume still exists
+docker volume ls | grep anchor
+
+# Inspect volume contents
+docker run --rm -v anchor_data:/data alpine ls -la /data
+
+# Check JWT secret persisted
+docker run --rm -v anchor_data:/data alpine cat /data/.jwt_secret
+```
+
+### Reverting to previous version
+
+```bash
+# Stop current version
+docker compose down
+
+# Edit docker-compose.yml to use old version
+# image: ghcr.io/zhfahim/anchor:v1.2.0
+
+# Start old version
+docker compose pull anchor
+docker compose up -d
+
+# Restore database if needed (see Rolling Back Migrations)
+```
+
+### Migration stuck or failing
+
+```bash
+# Check migration status
+docker exec anchor sh -c "cd /app/server && npx prisma migrate status"
+
+# Mark migration as applied (use with caution)
+docker exec anchor sh -c "cd /app/server && npx prisma migrate resolve --applied 20240115120000_migration_name"
+
+# Reset and reapply (destructive!)
+# Only for development/testing
+docker exec anchor sh -c "cd /app/server && npx prisma migrate reset"
+```
+
+## Release Notes
+
+Always review release notes before updating:
+
+- **GitHub Releases**: https://github.com/zhfahim/anchor/releases
+- Check for:
+  - Breaking changes
+  - New environment variables
+  - Database migration notes
+  - Security fixes
+  - Deprecated features
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Configuration" icon="gear" href="/self-hosting/configuration">
+    Review configuration options
+  </Card>
+  <Card title="Database Options" icon="database" href="/self-hosting/database-options">
+    Learn about database management
+  </Card>
+</CardGroup>

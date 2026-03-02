@@ -1,0 +1,453 @@
+---
+title: Authentication
+description: JWT-based authentication with refresh tokens and API token support
+---
+
+## Authentication Methods
+
+Anchor supports two authentication methods:
+
+1. **JWT Bearer Tokens** - For web and mobile applications
+2. **API Tokens** - For programmatic access and integrations
+
+## JWT Authentication
+
+### Token Format
+
+Include the JWT access token in the `Authorization` header:
+
+```bash
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+```
+
+### Token Lifecycle
+
+- **Access Token**: Short-lived (typically 15 minutes)
+- **Refresh Token**: Long-lived (90 days)
+- Use the refresh token to obtain new access tokens without re-authentication
+
+## API Token Authentication
+
+For server-to-server or CLI integrations, use API tokens:
+
+```bash
+Authorization: Bearer your-api-token-here
+```
+
+API tokens do not expire but can be revoked or regenerated.
+
+## Check Registration Mode
+
+<RequestExample>
+```bash
+curl -X GET http://localhost:3001/api/auth/registration-mode
+```
+</RequestExample>
+
+<ResponseExample>
+```json
+{
+  "mode": "enabled"
+}
+```
+</ResponseExample>
+
+<ResponseField name="mode" type="string" required>
+  Registration mode: `disabled`, `enabled`, or `review`
+</ResponseField>
+
+## Register
+
+Create a new user account. Returns tokens immediately if registration mode is `enabled`, or requires admin approval if mode is `review`.
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "user@example.com",
+    "password": "securepassword123",
+    "name": "John Doe"
+  }'
+```
+</RequestExample>
+
+<ParamField body="email" type="string" required>
+  Valid email address
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  Password (minimum 8 characters)
+</ParamField>
+
+<ParamField body="name" type="string" required>
+  User's display name (max 100 characters, whitespace trimmed)
+</ParamField>
+
+<ResponseExample>
+```json Active User
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "refresh_token": "a1b2c3d4e5f6...",
+  "user": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "email": "user@example.com",
+    "name": "John Doe",
+    "profileImage": null,
+    "isAdmin": false,
+    "status": "active",
+    "createdAt": "2026-03-02T10:30:00.000Z",
+    "updatedAt": "2026-03-02T10:30:00.000Z"
+  }
+}
+```
+
+```json Pending Approval
+{
+  "user": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "email": "user@example.com",
+    "name": "John Doe",
+    "profileImage": null,
+    "isAdmin": false,
+    "status": "pending",
+    "createdAt": "2026-03-02T10:30:00.000Z",
+    "updatedAt": "2026-03-02T10:30:00.000Z"
+  },
+  "message": "Registration successful. Your account is pending approval."
+}
+```
+</ResponseExample>
+
+<Note>
+The first user to register automatically becomes an admin.
+</Note>
+
+## Login
+
+Authenticate with email and password to receive JWT tokens.
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "user@example.com",
+    "password": "securepassword123"
+  }'
+```
+</RequestExample>
+
+<ParamField body="email" type="string" required>
+  User's email address
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  User's password
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "refresh_token": "a1b2c3d4e5f6...",
+  "user": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "email": "user@example.com",
+    "name": "John Doe",
+    "profileImage": null,
+    "isAdmin": false,
+    "status": "active",
+    "createdAt": "2026-03-02T10:30:00.000Z",
+    "updatedAt": "2026-03-02T10:30:00.000Z"
+  }
+}
+```
+</ResponseExample>
+
+### Error Responses
+
+```json 401 Unauthorized
+{
+  "statusCode": 401,
+  "message": "Invalid credentials",
+  "error": "Unauthorized"
+}
+```
+
+```json 403 Forbidden
+{
+  "statusCode": 403,
+  "message": "Account is pending approval",
+  "error": "Forbidden"
+}
+```
+
+## Refresh Token
+
+Obtain a new access token using a refresh token.
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/auth/refresh \
+  -H "Content-Type: application/json" \
+  -d '{
+    "refresh_token": "a1b2c3d4e5f6..."
+  }'
+```
+</RequestExample>
+
+<ParamField body="refresh_token" type="string" required>
+  Valid refresh token from login or previous refresh
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "refresh_token": "z9y8x7w6v5u4..."
+}
+```
+</ResponseExample>
+
+## Logout
+
+Revoke a refresh token to log out.
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/auth/logout \
+  -H "Content-Type: application/json" \
+  -d '{
+    "refreshToken": "a1b2c3d4e5f6..."
+  }'
+```
+</RequestExample>
+
+<ParamField body="refreshToken" type="string">
+  Refresh token to revoke (optional)
+</ParamField>
+
+<ResponseExample>
+```json
+{}
+```
+</ResponseExample>
+
+## Get Current User
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token (JWT or API token)
+</ParamField>
+
+<RequestExample>
+```bash
+curl -X GET http://localhost:3001/api/auth/me \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+</RequestExample>
+
+<ResponseExample>
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "email": "user@example.com",
+  "name": "John Doe",
+  "profileImage": "/uploads/profiles/avatar.jpg",
+  "isAdmin": false,
+  "status": "active",
+  "createdAt": "2026-03-02T10:30:00.000Z",
+  "updatedAt": "2026-03-02T10:30:00.000Z"
+}
+```
+</ResponseExample>
+
+## API Token Management
+
+### Get API Token
+
+Retrieve your current API token.
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token (JWT)
+</ParamField>
+
+<RequestExample>
+```bash
+curl -X GET http://localhost:3001/api/auth/api-token \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+</RequestExample>
+
+<ResponseExample>
+```json
+{
+  "apiToken": "ak_1234567890abcdef"
+}
+```
+</ResponseExample>
+
+### Regenerate API Token
+
+Create a new API token, invalidating the previous one.
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token (JWT)
+</ParamField>
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/auth/api-token/regenerate \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+</RequestExample>
+
+<ResponseExample>
+```json
+{
+  "apiToken": "ak_newtoken9876543210"
+}
+```
+</ResponseExample>
+
+### Revoke API Token
+
+Delete your API token.
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token (JWT)
+</ParamField>
+
+<RequestExample>
+```bash
+curl -X DELETE http://localhost:3001/api/auth/api-token \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+</RequestExample>
+
+<ResponseExample>
+```json
+{
+  "message": "API token revoked successfully"
+}
+```
+</ResponseExample>
+
+## Change Password
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token (JWT)
+</ParamField>
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/auth/change-password \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "currentPassword": "oldpassword123",
+    "newPassword": "newpassword456"
+  }'
+```
+</RequestExample>
+
+<ParamField body="currentPassword" type="string" required>
+  Current password
+</ParamField>
+
+<ParamField body="newPassword" type="string" required>
+  New password (minimum 8 characters)
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "message": "Password changed successfully"
+}
+```
+</ResponseExample>
+
+## Update Profile
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token (JWT)
+</ParamField>
+
+<RequestExample>
+```bash
+curl -X PATCH http://localhost:3001/api/auth/profile \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Jane Doe"
+  }'
+```
+</RequestExample>
+
+<ParamField body="name" type="string">
+  Updated display name (max 100 characters, whitespace trimmed)
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "email": "user@example.com",
+  "name": "Jane Doe",
+  "profileImage": null,
+  "isAdmin": false,
+  "status": "active",
+  "createdAt": "2026-03-02T10:30:00.000Z",
+  "updatedAt": "2026-03-02T11:00:00.000Z"
+}
+```
+</ResponseExample>
+
+## Profile Image
+
+### Upload Profile Image
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token (JWT)
+</ParamField>
+
+<RequestExample>
+```bash
+curl -X POST http://localhost:3001/api/auth/profile/image \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
+  -F "image=@/path/to/image.jpg"
+```
+</RequestExample>
+
+<ParamField body="image" type="file" required>
+  Image file (JPEG, PNG, or WebP, max 5MB)
+</ParamField>
+
+<ResponseExample>
+```json
+{
+  "profileImage": "/uploads/profiles/550e8400-1234-5678-9abc-def012345678.jpg"
+}
+```
+</ResponseExample>
+
+### Delete Profile Image
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token (JWT)
+</ParamField>
+
+<RequestExample>
+```bash
+curl -X DELETE http://localhost:3001/api/auth/profile/image \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+</RequestExample>
+
+<ResponseExample>
+```json
+{
+  "message": "Profile image removed successfully"
+}
+```
+</ResponseExample>

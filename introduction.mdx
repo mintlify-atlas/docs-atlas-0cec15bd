@@ -1,0 +1,129 @@
+---
+title: Anchor
+description: An offline-first, self-hostable note taking application focused on speed, privacy, simplicity, and reliability
+---
+
+<img
+  className="block dark:hidden"
+  src="https://raw.githubusercontent.com/zhfahim/anchor/main/web/public/icons/anchor_icon.png"
+  alt="Anchor Logo"
+  width="120"
+  height="120"
+/>
+<img
+  className="hidden dark:block"
+  src="https://raw.githubusercontent.com/zhfahim/anchor/main/web/public/icons/anchor_icon.png"
+  alt="Anchor Logo"
+  width="120"
+  height="120"
+/>
+
+# Welcome to Anchor
+
+Anchor is an offline-first, self-hostable note taking application that focuses on speed, privacy, simplicity, and reliability across mobile and web platforms. Notes are stored locally, editable offline, and synced across devices when online.
+
+<CardGroup cols={2}>
+  <Card
+    title="Quick Start"
+    icon="rocket"
+    href="/quickstart"
+  >
+    Get Anchor up and running in minutes with Docker
+  </Card>
+  <Card
+    title="Mobile App"
+    icon="mobile"
+    href="https://github.com/zhfahim/anchor/releases"
+  >
+    Download the Android mobile app from GitHub releases
+  </Card>
+  <Card
+    title="View Source"
+    icon="github"
+    href="https://github.com/zhfahim/anchor"
+  >
+    Explore the source code and contribute on GitHub
+  </Card>
+  <Card
+    title="OIDC Setup"
+    icon="shield-check"
+    href="/authentication/oidc-setup"
+  >
+    Configure single sign-on with OpenID Connect providers
+  </Card>
+</CardGroup>
+
+## Core Features
+
+<CardGroup cols={2}>
+  <Card title="Offline First" icon="wifi-slash">
+    All edits work offline with local database storage. Your notes are always accessible, even without an internet connection.
+  </Card>
+  <Card title="Rich Text Editor" icon="pen-to-square">
+    Create and edit notes with powerful formatting including bold, italic, underline, headings, lists, and checkboxes.
+  </Card>
+  <Card title="Automatic Sync" icon="arrows-rotate">
+    Changes automatically sync across all your devices when you're online, keeping everything up to date.
+  </Card>
+  <Card title="Self-Hostable" icon="server">
+    Full control over your data with easy self-hosting via Docker. No third-party services required.
+  </Card>
+</CardGroup>
+
+## Organization & Sharing
+
+<CardGroup cols={2}>
+  <Card title="Tags System" icon="tags">
+    Organize notes with custom tags and colors for easy categorization and retrieval.
+  </Card>
+  <Card title="Note Sharing" icon="share-nodes">
+    Share notes with other users with granular permissions (viewer or editor access).
+  </Card>
+  <Card title="Pin Notes" icon="thumbtack">
+    Pin important notes to the top of your list for quick access to what matters most.
+  </Card>
+  <Card title="Archive & Trash" icon="box-archive">
+    Archive notes for later reference or soft delete them with a recovery period.
+  </Card>
+</CardGroup>
+
+## Customization & Search
+
+<CardGroup cols={3}>
+  <Card title="Note Backgrounds" icon="palette">
+    Customize notes with solid colors and patterns to visually organize your workspace.
+  </Card>
+  <Card title="Search" icon="magnifying-glass">
+    Search notes locally by title or content with instant results.
+  </Card>
+  <Card title="OIDC Authentication" icon="key">
+    Sign in with OpenID Connect providers like Pocket ID, Authelia, Keycloak, and more.
+  </Card>
+</CardGroup>
+
+## Admin Features
+
+<Card title="Admin Panel" icon="user-gear">
+  Comprehensive admin panel for user management, registration control, OIDC configuration, and system statistics.
+</Card>
+
+## Tech Stack
+
+Anchor is built with modern, reliable technologies:
+
+- **Backend**: NestJS with PostgreSQL database and Prisma ORM
+- **Web**: Next.js 16 with React 19 and TypeScript
+- **Mobile**: Flutter for native Android experience
+- **Deployment**: Docker with embedded PostgreSQL for simple setup
+
+## Roadmap
+
+Future planned features include:
+
+- Media attachments (images, PDFs, recordings)
+- Real-time collaboration
+- Reminders and notifications
+
+## Open Source
+
+Anchor is licensed under the GNU Affero General Public License v3.0 (AGPL v3), ensuring it remains free and open source.

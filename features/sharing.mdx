@@ -1,0 +1,300 @@
+---
+title: Note Sharing
+description: Collaborate by sharing notes with other users
+---
+
+Anchor's note sharing system enables collaboration by allowing you to share notes with other users. Control access with viewer and editor permissions to maintain security while collaborating effectively.
+
+## Sharing a Note
+
+Give others access to your notes:
+
+<Steps>
+  <Step title="Open the note">
+    Select the note you want to share. Only note owners can share notes with others.
+  </Step>
+  
+  <Step title="Access sharing settings">
+    Click the share button in the note toolbar
+  </Step>
+  
+  <Step title="Add a collaborator">
+    Enter the email address or username of the person you want to share with
+  </Step>
+  
+  <Step title="Choose permission level">
+    Select either Viewer or Editor permissions
+  </Step>
+  
+  <Step title="Send the share">
+    Confirm to share the note with the selected user
+  </Step>
+</Steps>
+
+<Info>
+  You can only share notes with other users who have accounts on the same Anchor instance. The recipient must be registered before you can share with them.
+</Info>
+
+## Permission Levels
+
+Control what collaborators can do with shared notes:
+
+<CardGroup cols={2}>
+  <Card title="Viewer" icon="eye">
+    Read-only access - can view the note content but cannot make changes
+  </Card>
+  <Card title="Editor" icon="pen">
+    Full editing access - can modify content, formatting, and tags
+  </Card>
+</CardGroup>
+
+### Viewer Permissions
+
+Users with viewer access can:
+- View note title and content
+- See note tags and formatting
+- Access the note from their shared notes list
+- View the note even when offline (after initial sync)
+
+**Viewers cannot:**
+- Edit note content or title
+- Change note tags
+- Modify note properties (pin, archive, background)
+- Delete or permanently remove the note
+- Share the note with others
+
+### Editor Permissions
+
+Users with editor access can:
+- View and edit note content
+- Modify the note title
+- Add or remove tags
+- Change note formatting
+- Pin or unpin the note
+- Change the note background
+- Edit the note offline with automatic sync
+
+**Editors cannot:**
+- Delete or move the note to trash
+- Archive or restore the note
+- Permanently delete the note
+- Share the note with others
+- Change the note owner
+
+<Warning>
+  Only the note owner can delete, archive, or share the note. These operations cannot be performed by viewers or editors.
+</Warning>
+
+## Managing Shares
+
+Keep track of who has access to your notes:
+
+### Viewing Current Shares
+
+<Steps>
+  <Step title="Open note sharing">
+    Click the share button on any note you own
+  </Step>
+  
+  <Step title="See collaborators">
+    View the list of users with access to this note
+  </Step>
+  
+  <Step title="Check permissions">
+    See whether each user has viewer or editor access
+  </Step>
+</Steps>
+
+### Changing Permissions
+
+Update access levels for existing collaborators:
+
+1. Open the note's sharing settings
+2. Find the user whose permissions you want to change
+3. Select the new permission level (Viewer or Editor)
+4. Changes apply immediately
+
+<Tip>
+  Changes to permissions sync automatically. If you change someone from Editor to Viewer while they're editing, their access updates the next time they sync.
+</Tip>
+
+### Revoking Access
+
+Remove sharing access from a user:
+
+<Steps>
+  <Step title="Open sharing settings">
+    Access the share management for the note
+  </Step>
+  
+  <Step title="Select user">
+    Find the collaborator whose access you want to revoke
+  </Step>
+  
+  <Step title="Remove share">
+    Click the remove or revoke button next to their name
+  </Step>
+  
+  <Step title="Confirm revocation">
+    The user immediately loses access to the note
+  </Step>
+</Steps>
+
+<Info>
+  When you revoke access, the note is removed from the recipient's notes list on their next sync. They can no longer view or edit it.
+</Info>
+
+## Accessing Shared Notes
+
+Work with notes others have shared with you:
+
+### Finding Shared Notes
+
+Shared notes appear in your notes list:
+- Mixed with your own notes in the main view
+- Marked with a sharing indicator
+- Searchable and filterable like your own notes
+- Accessible offline after initial sync
+
+### Editing Shared Notes
+
+If you have editor permissions:
+
+1. Open the shared note like any other note
+2. Make your changes
+3. Edits save automatically
+4. Changes sync to the owner and other collaborators
+
+<CardGroup cols={2}>
+  <Card title="Real-time Sync" icon="arrows-rotate">
+    Changes sync automatically when devices are online
+  </Card>
+  <Card title="Offline Editing" icon="wifi-slash">
+    Edit shared notes offline - changes sync when reconnected
+  </Card>
+</CardGroup>
+
+### Shared Note Indicators
+
+Identify shared notes at a glance:
+- Special icon showing the note is shared
+- Owner information displayed in note details
+- Permission level (Viewer/Editor) shown when relevant
+
+<Tip>
+  You can pin shared notes to keep them at the top of your list, even if you don't own them.
+</Tip>
+
+## Collaboration Best Practices
+
+Work effectively with shared notes:
+
+### Communication
+
+- Coordinate with collaborators before making major edits
+- Use note content to communicate changes (e.g., add a changelog section)
+- Be mindful that others may be viewing or editing simultaneously
+
+### Organization
+
+- Use tags to categorize shared notes (editors can modify tags)
+- Pin shared notes you reference frequently
+- Keep note titles clear so collaborators understand the content
+
+### Permissions
+
+- Use Viewer permissions when sharing reference material
+- Grant Editor permissions only when collaboration is needed
+- Review shares periodically and revoke access when no longer needed
+
+<Warning>
+  Multiple users can edit the same note simultaneously. Anchor uses conflict resolution based on timestamps - the most recent change wins if conflicts occur.
+</Warning>
+
+## Share Synchronization
+
+Sharing works seamlessly across devices:
+
+### When You Share
+
+<Steps>
+  <Step title="Create share">
+    Share a note with another user on any device
+  </Step>
+  
+  <Step title="Recipient syncs">
+    The shared note appears in the recipient's notes list on their next sync
+  </Step>
+  
+  <Step title="Instant access">
+    The recipient can immediately view or edit (based on permissions)
+  </Step>
+</Steps>
+
+### When Access Changes
+
+- **Permission updates** sync immediately when devices are online
+- **Revoked shares** remove the note from recipients' lists on next sync
+- **Offline changes** apply when devices reconnect
+
+### Conflict Resolution
+
+If multiple editors make changes while offline:
+
+1. Each device tracks changes locally
+2. When syncing, the server compares timestamps
+3. The most recent change wins
+4. All devices receive the winning version
+5. Earlier changes are overwritten
+
+<Info>
+  To minimize conflicts, sync frequently when online and coordinate edit timing with collaborators.
+</Info>
+
+## Limitations and Restrictions
+
+Understand sharing boundaries:
+
+### Cannot Share With
+
+- Yourself (notes you own are already accessible)
+- Users on different Anchor instances
+- Unregistered users or email addresses not in the system
+
+### Ownership
+
+- Only the original note creator is the owner
+- Ownership cannot be transferred
+- Only owners can delete, archive, or share notes
+- Editors have extensive permissions but not ownership rights
+
+### Privacy
+
+- Shares are explicit - notes are not shared unless you actively share them
+- You control exactly who has access
+- Revoke access at any time
+- Deleted shares are removed after 30 days
+
+<Warning>
+  When you delete a note you own, it's immediately removed from all users you've shared it with. If you restore it from trash, you'll need to re-share it.
+</Warning>
+
+## Security Considerations
+
+### Data Access
+
+- Only users you explicitly share with can access your notes
+- No public sharing or link-based access
+- All shares require an authenticated user account
+- Revoke access anytime to immediately remove access
+
+### Content Control
+
+- Viewers cannot modify your content
+- Editors can make changes but cannot delete
+- You retain full control as the owner
+- Monitor shares regularly to maintain security
+
+<Tip>
+  Regularly review who has access to your shared notes, especially for notes containing sensitive information. Revoke access for collaborators who no longer need it.
+</Tip>

@@ -1,0 +1,362 @@
+---
+title: User Approval Workflow
+description: Managing user registration and approval in Anchor
+---
+
+Anchor supports a user approval workflow that allows admins to review and approve new registrations before granting access. This is useful for private instances or organizations that want to control who can access the system.
+
+## How User Approval Works
+
+When registration mode is set to `review`, new user registrations enter a pending state:
+
+```mermaid
+graph TD
+    A[User Registers] --> B[Status: Pending]
+    B --> C{Admin Decision}
+    C -->|Approve| D[Status: Active]
+    C -->|Reject| E[User Deleted]
+    D --> F[User Can Login]
+```
+
+### User Statuses
+
+Users can have the following statuses:
+
+- **`pending`**: Awaiting admin approval (cannot log in)
+- **`active`**: Approved and can access the system
+
+## Viewing Pending Users
+
+Retrieve all users awaiting approval:
+
+```bash
+GET /api/admin/users/pending
+```
+
+**Response:**
+```json
+[
+  {
+    "id": "user-123",
+    "email": "user@example.com",
+    "name": "John Doe",
+    "isAdmin": false,
+    "status": "pending",
+    "authMethod": "local",
+    "createdAt": "2026-03-01T10:30:00Z",
+    "updatedAt": "2026-03-01T10:30:00Z"
+  }
+]
+```
+
+<Note>
+  The `authMethod` field indicates whether the user registered via local credentials (`local`) or OpenID Connect (`oidc`).
+</Note>
+
+## Approving Users
+
+<Steps>
+  <Step title="Get Pending Users">
+    Fetch the list of pending users to review their registration details.
+    
+    ```bash
+    GET /api/admin/users/pending
+    ```
+  </Step>
+  
+  <Step title="Approve User">
+    Approve a user by their ID to grant them access.
+    
+    ```bash
+    POST /api/admin/users/:id/approve
+    ```
+    
+    The user's status changes from `pending` to `active` (server/src/admin/admin.service.ts:280).
+  </Step>
+  
+  <Step title="User Can Login">
+    Once approved, the user can log in and access Anchor normally.
+  </Step>
+</Steps>
+
+### Approve Endpoint
+
+```bash
+POST /api/admin/users/{userId}/approve
+```
+
+**Example Request:**
+```bash
+curl -X POST https://anchor.example.com/api/admin/users/user-123/approve \
+  -H "Authorization: Bearer YOUR_JWT_TOKEN"
+```
+
+**Response:**
+```json
+{
+  "id": "user-123",
+  "email": "user@example.com",
+  "name": "John Doe",
+  "isAdmin": false,
+  "status": "active",
+  "createdAt": "2026-03-01T10:30:00Z",
+  "updatedAt": "2026-03-02T09:15:00Z"
+}
+```
+
+<Note>
+  Users can only be approved if their status is `pending`. Attempting to approve an already active user will result in an error.
+</Note>
+
+## Rejecting Users
+
+<Steps>
+  <Step title="Review Pending User">
+    Identify the user you want to reject from the pending list.
+  </Step>
+  
+  <Step title="Reject User">
+    Reject the registration to permanently deny access.
+    
+    ```bash
+    POST /api/admin/users/:id/reject
+    ```
+  </Step>
+  
+  <Step title="User Deleted">
+    The user account is permanently deleted from the system (server/src/admin/admin.service.ts:310).
+  </Step>
+</Steps>
+
+### Reject Endpoint
+
+```bash
+POST /api/admin/users/{userId}/reject
+```
+
+**Example Request:**
+```bash
+curl -X POST https://anchor.example.com/api/admin/users/user-123/reject \
+  -H "Authorization: Bearer YOUR_JWT_TOKEN"
+```
+
+**Response:**
+```json
+{
+  "message": "User rejected and deleted successfully"
+}
+```
+
+<Warning>
+  Rejecting a user permanently deletes their account. This action cannot be undone. If they need access later, they must register again.
+</Warning>
+
+## Managing All Users
+
+View all users in the system (not just pending):
+
+```bash
+GET /api/admin/users?skip=0&take=50
+```
+
+**Query Parameters:**
+- `skip` (optional): Number of records to skip for pagination (default: 0)
+- `take` (optional): Number of records to return (default: 50)
+
+**Response:**
+```json
+{
+  "users": [
+    {
+      "id": "user-123",
+      "email": "user@example.com",
+      "name": "John Doe",
+      "isAdmin": false,
+      "status": "active",
+      "authMethod": "local",
+      "createdAt": "2026-03-01T10:30:00Z",
+      "updatedAt": "2026-03-02T09:15:00Z",
+      "_count": {
+        "notes": 42,
+        "tags": 15
+      }
+    }
+  ],
+  "total": 100,
+  "skip": 0,
+  "take": 50
+}
+```
+
+The response includes:
+- User details and status
+- Count of notes and tags for each user
+- Pagination metadata
+
+## Creating Users Manually
+
+Admins can bypass the registration workflow and create users directly:
+
+```bash
+POST /api/admin/users
+```
+
+**Request Body:**
+```json
+{
+  "email": "newuser@example.com",
+  "password": "securepassword123",
+  "name": "Jane Smith"
+}
+```
+
+**Validation Rules:**
+- Email must be valid and unique
+- Password must be at least 8 characters (server/src/admin/dto/create-user.dto.ts:15)
+- Name is required and max 100 characters
+
+**Response:**
+```json
+{
+  "id": "user-456",
+  "email": "newuser@example.com",
+  "name": "Jane Smith",
+  "isAdmin": false,
+  "createdAt": "2026-03-02T14:20:00Z",
+  "updatedAt": "2026-03-02T14:20:00Z"
+}
+```
+
+<Note>
+  Manually created users are automatically set to `active` status and `isAdmin: false`. They can log in immediately.
+</Note>
+
+## Updating User Details
+
+Modify user information or admin privileges:
+
+```bash
+PATCH /api/admin/users/{userId}
+```
+
+**Request Body:**
+```json
+{
+  "email": "updated@example.com",
+  "name": "Updated Name",
+  "isAdmin": true
+}
+```
+
+All fields are optional. You can update:
+- Email address (must be unique)
+- Display name
+- Admin status
+
+<Warning>
+  You cannot remove admin privileges from yourself or from the last admin user. This prevents system lockouts.
+</Warning>
+
+## Resetting User Passwords
+
+Generate a new password for a user:
+
+```bash
+POST /api/admin/users/{userId}/reset-password
+```
+
+**Option 1: Auto-generate Password**
+
+```json
+{}
+```
+
+Response includes the generated password:
+```json
+{
+  "newPassword": "aB3dE9fG2hJ5k",
+  "message": "Password reset successfully. New password generated."
+}
+```
+
+**Option 2: Set Specific Password**
+
+```json
+{
+  "newPassword": "newsecurepassword123"
+}
+```
+
+Response confirms the change:
+```json
+{
+  "message": "Password reset successfully"
+}
+```
+
+<Note>
+  When auto-generating passwords, the system creates a secure 16-character random password (server/src/admin/admin.service.ts:242). Make sure to save this password and share it securely with the user.
+</Note>
+
+## Deleting Users
+
+Permanently remove a user from the system:
+
+```bash
+DELETE /api/admin/users/{userId}
+```
+
+**Response:**
+```json
+{
+  "message": "User deleted successfully"
+}
+```
+
+### What Gets Deleted
+
+When you delete a user:
+- The user account is permanently removed
+- All notes created by the user are cascade deleted
+- All tags created by the user are cascade deleted
+
+<Warning>
+  User deletion is permanent and cannot be undone. All associated data (notes, tags) will be lost.
+</Warning>
+
+### Deletion Restrictions
+
+- Cannot delete the last admin user (server/src/admin/admin.service.ts:219)
+- This ensures at least one admin always has access to the system
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Regular Review" icon="clock">
+    Check pending users regularly to avoid registration delays
+  </Card>
+  
+  <Card title="Verify Identity" icon="shield-check">
+    Verify user identity before approval, especially for private instances
+  </Card>
+  
+  <Card title="Document Decisions" icon="file-lines">
+    Keep records of why users were approved or rejected
+  </Card>
+  
+  <Card title="Set Expectations" icon="comments">
+    Inform users about approval process and expected wait times
+  </Card>
+</CardGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="System Settings" icon="gear" href="./system-settings">
+    Configure registration modes and authentication settings
+  </Card>
+  
+  <Card title="Admin Panel" icon="user-shield" href="./admin-panel">
+    Learn more about admin panel capabilities
+  </Card>
+</CardGroup>

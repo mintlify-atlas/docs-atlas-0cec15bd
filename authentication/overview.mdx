@@ -1,0 +1,158 @@
+---
+title: Authentication Overview
+description: Learn about Anchor's flexible authentication system supporting local credentials and OIDC providers
+---
+
+Anchor provides a flexible authentication system that supports both local username/password authentication and OpenID Connect (OIDC) integration with external identity providers.
+
+## Authentication Methods
+
+<CardGroup cols={2}>
+  <Card title="Local Authentication" icon="key" href="/authentication/local-auth">
+    Traditional username and password authentication with secure token-based sessions
+  </Card>
+  <Card title="OIDC Authentication" icon="shield-halved" href="/authentication/oidc-setup">
+    Enterprise single sign-on with OpenID Connect providers
+  </Card>
+</CardGroup>
+
+## Key Features
+
+### Secure Token System
+
+Anchor uses a dual-token authentication system:
+
+- **Access Tokens**: Short-lived JWT tokens for API authentication
+- **Refresh Tokens**: Long-lived tokens (90 days) stored in the database for session renewal
+- **API Tokens**: Optional persistent tokens for programmatic access
+
+### Flexible User Registration
+
+Control how users can register with three registration modes:
+
+<AccordionGroup>
+  <Accordion title="Enabled" icon="check">
+    Users can register freely and access the system immediately after signup.
+  </Accordion>
+  <Accordion title="Review" icon="eye">
+    Users can register but must wait for administrator approval before accessing the system.
+  </Accordion>
+  <Accordion title="Disabled" icon="ban">
+    Registration is completely disabled. Only administrators can create new users.
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+The first user to register automatically becomes an administrator, regardless of the registration mode.
+</Note>
+
+### OIDC Account Linking
+
+When OIDC is enabled, Anchor automatically links accounts based on email addresses:
+
+- If a user with the same email exists, the OIDC identity is linked to that account
+- Users can sign in with either local credentials or OIDC (unless internal auth is disabled)
+- Profile information (name, avatar) is synchronized from the OIDC provider
+
+## API Endpoints
+
+Anchor's authentication system exposes RESTful endpoints:
+
+<CodeGroup>
+```bash Local Auth
+# Register a new user
+POST /api/auth/register
+
+# Login with credentials
+POST /api/auth/login
+
+# Refresh access token
+POST /api/auth/refresh
+
+# Get current user
+GET /api/auth/me
+```
+
+```bash OIDC Auth
+# Get OIDC configuration
+GET /api/auth/oidc/config
+
+# Initiate OIDC login
+GET /api/auth/oidc/initiate
+
+# OIDC callback (automatic)
+GET /api/auth/oidc/callback
+
+# Exchange code for tokens
+POST /api/auth/oidc/exchange
+```
+</CodeGroup>
+
+## User Statuses
+
+Users can have the following statuses:
+
+| Status | Description |
+|--------|-------------|
+| `active` | User can access the system normally |
+| `pending` | User registered but awaiting admin approval (review mode) |
+
+<Warning>
+Users with `pending` status cannot log in until an administrator approves their account.
+</Warning>
+
+## Password Requirements
+
+For local authentication, passwords must:
+
+- Be at least 8 characters long
+- Be hashed using bcrypt with 10 rounds
+- Cannot be reused when changing passwords
+
+## OIDC vs Local Authentication
+
+<Tabs>
+  <Tab title="Local Auth">
+    **Best for:**
+    - Self-hosted deployments
+    - Small teams without existing identity infrastructure
+    - Development and testing environments
+    
+    **Features:**
+    - Simple email/password registration
+    - Password change capability
+    - Profile image uploads
+    - No external dependencies
+  </Tab>
+  <Tab title="OIDC Auth">
+    **Best for:**
+    - Enterprise deployments
+    - Organizations with existing identity providers
+    - Centralized user management
+    - SSO requirements
+    
+    **Features:**
+    - Single sign-on experience
+    - Automatic profile synchronization
+    - Support for PKCE (public clients)
+    - Avatar download from provider
+    - Centralized password management
+  </Tab>
+</Tabs>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Set up Local Auth" icon="user-plus" href="/authentication/local-auth">
+    Configure local username/password authentication
+  </Card>
+  <Card title="Configure OIDC" icon="link" href="/authentication/oidc-setup">
+    Integrate with your identity provider
+  </Card>
+  <Card title="Manage Users" icon="users-gear" href="/authentication/user-management">
+    Control registration modes and user approval
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/authentication">
+    Explore authentication API endpoints
+  </Card>
+</CardGroup>

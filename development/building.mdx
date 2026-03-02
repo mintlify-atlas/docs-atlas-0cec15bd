@@ -1,0 +1,490 @@
+---
+title: Building
+description: Build Anchor for production deployment
+---
+
+This guide covers building each component of Anchor for production use. Whether you're deploying the server, web app, or mobile app, you'll find the necessary build commands and configurations here.
+
+## Building the Server
+
+The server is a NestJS application that compiles TypeScript to JavaScript.
+
+### Development Build
+
+<Steps>
+  <Step title="Navigate to server directory">
+    ```bash
+    cd server
+    ```
+  </Step>
+
+  <Step title="Install dependencies">
+    ```bash
+    pnpm install
+    ```
+  </Step>
+
+  <Step title="Generate Prisma client">
+    ```bash
+    pnpm exec prisma generate
+    ```
+  </Step>
+
+  <Step title="Build the application">
+    ```bash
+    pnpm build
+    ```
+    
+    This runs `nest build` which compiles TypeScript to the `dist/` directory.
+  </Step>
+</Steps>
+
+### Production Build
+
+<CodeGroup>
+```bash Production
+pnpm build
+pnpm run start:prod
+```
+
+```bash With Migrations
+pnpm exec prisma migrate deploy
+pnpm run start:prod
+```
+</CodeGroup>
+
+<Info>
+The production start command (`start:prod`) runs `node dist/src/main`, which starts the compiled server on the configured `PORT` (default: 3001).
+</Info>
+
+### Environment Variables
+
+Ensure these are set for production:
+
+```env
+DATABASE_URL=postgresql://user:password@host:5432/anchor
+JWT_SECRET=your-secure-random-secret
+APP_URL=https://your-domain.com
+NODE_ENV=production
+PORT=3001
+```
+
+### Build Scripts
+
+From `server/package.json`:
+
+| Command | Description |
+|---------|-------------|
+| `pnpm build` | Compile TypeScript to JavaScript |
+| `pnpm start` | Start server (requires build) |
+| `pnpm start:dev` | Start in development mode with watch |
+| `pnpm start:prod` | Start production server |
+| `pnpm lint` | Run ESLint |
+| `pnpm test` | Run unit tests |
+| `pnpm test:e2e` | Run end-to-end tests |
+
+## Building the Web App
+
+The web app is a Next.js 16 application that can be built for static export or as a Node.js server.
+
+### Development Build
+
+<Steps>
+  <Step title="Navigate to web directory">
+    ```bash
+    cd web
+    ```
+  </Step>
+
+  <Step title="Install dependencies">
+    ```bash
+    pnpm install
+    ```
+  </Step>
+
+  <Step title="Build for production">
+    ```bash
+    pnpm build
+    ```
+    
+    This runs `next build` which creates an optimized production build in `.next/`.
+  </Step>
+</Steps>
+
+### Production Deployment
+
+<CodeGroup>
+```bash Node.js Server
+pnpm build
+pnpm start
+```
+
+```bash With Custom Port
+PORT=3000 pnpm start
+```
+</CodeGroup>
+
+<Info>
+The web app requires the server to be running and accessible. Configure the `SERVER_URL` environment variable if the server is not on the default `http://127.0.0.1:3001`.
+</Info>
+
+### Build Optimization
+
+Next.js automatically:
+- Minifies JavaScript and CSS
+- Optimizes images with next/image
+- Splits code for optimal loading
+- Generates static pages where possible
+- Creates a service worker for offline support (if configured)
+
+### Build Scripts
+
+From `web/package.json`:
+
+| Command | Description |
+|---------|-------------|
+| `pnpm dev` | Start development server on :3000 |
+| `pnpm build` | Create production build |
+| `pnpm start` | Start production server |
+| `pnpm lint` | Run ESLint |
+
+### Environment Variables
+
+```env
+SERVER_URL=http://127.0.0.1:3001  # Backend API URL
+NODE_ENV=production
+```
+
+## Building the Mobile App
+
+The mobile app is built with Flutter and supports Android and iOS.
+
+### Prerequisites
+
+- Flutter SDK installed and configured
+- For Android: Android SDK and NDK
+- For iOS: Xcode and CocoaPods (macOS only)
+
+### Android Build
+
+<Steps>
+  <Step title="Navigate to mobile directory">
+    ```bash
+    cd mobile
+    ```
+  </Step>
+
+  <Step title="Install dependencies">
+    ```bash
+    flutter pub get
+    ```
+  </Step>
+
+  <Step title="Run code generation">
+    ```bash
+    dart run build_runner build --delete-conflicting-outputs
+    ```
+    
+    This generates code for:
+    - Riverpod providers
+    - Drift database tables
+    - JSON serialization
+    - Freezed data classes
+  </Step>
+
+  <Step title="Build APK">
+    <CodeGroup>
+    ```bash Universal APK
+    flutter build apk --release
+    ```
+    
+    ```bash Split APKs by ABI
+    flutter build apk --split-per-abi --release
+    ```
+    </CodeGroup>
+    
+    <Info>
+    Split APKs create smaller files for specific CPU architectures (arm64-v8a, armeabi-v7a, x86_64). The universal APK works on all devices but is larger.
+    </Info>
+  </Step>
+
+  <Step title="Build App Bundle (for Play Store)">
+    ```bash
+    flutter build appbundle --release
+    ```
+    
+    The `.aab` file will be in `build/app/outputs/bundle/release/`.
+  </Step>
+</Steps>
+
+### iOS Build
+
+<Steps>
+  <Step title="Install dependencies">
+    ```bash
+    cd mobile
+    flutter pub get
+    cd ios
+    pod install
+    cd ..
+    ```
+  </Step>
+
+  <Step title="Run code generation">
+    ```bash
+    dart run build_runner build --delete-conflicting-outputs
+    ```
+  </Step>
+
+  <Step title="Build IPA">
+    ```bash
+    flutter build ios --release
+    ```
+    
+    For App Store submission, use Xcode to archive and upload.
+  </Step>
+</Steps>
+
+### Build Configuration
+
+From `mobile/pubspec.yaml`:
+
+```yaml
+name: anchor
+version: 0.9.1+11
+
+environment:
+  sdk: ^3.10.1
+```
+
+The version format is `major.minor.patch+buildNumber`.
+
+### Flutter Build Commands
+
+| Command | Description |
+|---------|-------------|
+| `flutter pub get` | Install dependencies |
+| `flutter run` | Run in development mode |
+| `flutter build apk` | Build Android APK |
+| `flutter build appbundle` | Build Android App Bundle |
+| `flutter build ios` | Build iOS app |
+| `dart run build_runner build` | Generate code |
+| `flutter clean` | Clean build cache |
+
+## Docker Builds
+
+Anchor provides Docker configurations for easy deployment.
+
+### Development Build
+
+Use the development Docker Compose file:
+
+```bash
+docker compose -f docker-compose.dev.yml up -d
+```
+
+This builds and runs:
+- PostgreSQL database
+- Server with hot reload
+- Web app with hot reload
+
+### Production Build
+
+<Steps>
+  <Step title="Build the production image">
+    ```bash
+    docker build -t anchor:latest .
+    ```
+    
+    The Dockerfile:
+    1. Builds the server (NestJS)
+    2. Builds the web app (Next.js)
+    3. Combines them in a single container
+    4. Includes embedded PostgreSQL (PGlite)
+  </Step>
+
+  <Step title="Run the container">
+    ```bash
+    docker run -d \
+      -p 3000:3000 \
+      -v anchor_data:/data \
+      --name anchor \
+      anchor:latest
+    ```
+  </Step>
+</Steps>
+
+### Using Pre-built Image
+
+<CodeGroup>
+```yaml docker-compose.yml
+services:
+  anchor:
+    image: ghcr.io/zhfahim/anchor:latest
+    container_name: anchor
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - anchor_data:/data
+    environment:
+      - APP_URL=https://your-domain.com
+      - JWT_SECRET=your-secret-here
+
+volumes:
+  anchor_data:
+```
+
+```bash CLI
+docker compose up -d
+```
+</CodeGroup>
+
+## Build Verification
+
+After building, verify each component:
+
+### Server
+
+```bash
+curl http://localhost:3001/api/health
+# Expected: {"status":"ok"}
+```
+
+### Web
+
+Visit `http://localhost:3000` and verify:
+- Pages load correctly
+- Assets are minified
+- API requests work
+- Authentication flow works
+
+### Mobile
+
+Test the built APK/IPA:
+- Install on a physical device or emulator
+- Verify offline functionality
+- Test sync with server
+- Check performance and stability
+
+## Build Troubleshooting
+
+### Server Build Errors
+
+<CodeGroup>
+```bash Prisma client not generated
+pnpm exec prisma generate
+pnpm build
+```
+
+```bash TypeScript errors
+pnpm lint
+pnpm build
+```
+</CodeGroup>
+
+### Web Build Errors
+
+```bash
+# Clear Next.js cache
+rm -rf .next
+pnpm build
+```
+
+### Mobile Build Errors
+
+<CodeGroup>
+```bash Code generation failed
+flutter clean
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs
+```
+
+```bash Android build failed
+cd android
+./gradlew clean
+cd ..
+flutter build apk
+```
+
+```bash iOS build failed
+cd ios
+rm -rf Pods Podfile.lock
+pod install
+cd ..
+flutter build ios
+```
+</CodeGroup>
+
+## Performance Considerations
+
+### Server
+
+- Enable production mode (`NODE_ENV=production`)
+- Use connection pooling for PostgreSQL
+- Configure appropriate memory limits
+- Enable gzip compression
+
+### Web
+
+- Ensure `next build` runs successfully
+- Enable compression middleware
+- Use CDN for static assets
+- Configure caching headers
+
+### Mobile
+
+- Use `--release` flag for production builds
+- Enable ProGuard for Android (code shrinking)
+- Optimize images and assets
+- Test on real devices for performance
+
+## Continuous Integration
+
+Example GitHub Actions workflow:
+
+```yaml
+name: Build
+on: [push]
+
+jobs:
+  build-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - uses: pnpm/action-setup@v2
+      - uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+      - run: cd server && pnpm install
+      - run: cd server && pnpm build
+      - run: cd server && pnpm test
+
+  build-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - uses: pnpm/action-setup@v2
+      - uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+      - run: cd web && pnpm install
+      - run: cd web && pnpm build
+
+  build-mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.x'
+      - run: cd mobile && flutter pub get
+      - run: cd mobile && dart run build_runner build
+      - run: cd mobile && flutter build apk
+```
+
+## Next Steps
+
+- Review the [contribution guidelines](/development/contributing) before submitting changes
+- Learn about the [architecture](/development/architecture) to understand the codebase
+- Return to [getting started](/development/getting-started) for development setup

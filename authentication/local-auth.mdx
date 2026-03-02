@@ -1,0 +1,306 @@
+---
+title: Local Authentication
+description: Configure username and password authentication for Anchor
+---
+
+Local authentication allows users to register and log in using email addresses and passwords. This is the default authentication method and requires no external dependencies.
+
+## Registration Flow
+
+<Steps>
+  <Step title="User submits registration form">
+    Users provide an email, password (minimum 8 characters), and display name.
+    
+    ```typescript Registration Request
+    POST /api/auth/register
+    Content-Type: application/json
+
+    {
+      "email": "user@example.com",
+      "password": "secure-password",
+      "name": "John Doe"
+    }
+    ```
+  </Step>
+  
+  <Step title="System validates registration mode">
+    Anchor checks the current registration mode (enabled, review, or disabled):
+    
+    - **Enabled**: User is created with `active` status and can log in immediately
+    - **Review**: User is created with `pending` status and must wait for approval
+    - **Disabled**: Registration is rejected with 403 error
+  </Step>
+  
+  <Step title="Password is hashed and user is created">
+    The password is securely hashed using bcrypt with 10 salt rounds before storing in the database.
+    
+    <Note>
+    The first user to register automatically becomes an administrator.
+    </Note>
+  </Step>
+  
+  <Step title="Response with tokens (if approved)">
+    For users with `active` status, the response includes access and refresh tokens:
+    
+    ```json Success Response
+    {
+      "access_token": "eyJhbGciOiJIUzI1NiIs...",
+      "refresh_token": "a8f5d234b9c1e7f3a2d6...",
+      "user": {
+        "id": "uuid",
+        "email": "user@example.com",
+        "name": "John Doe",
+        "isAdmin": false,
+        "status": "active",
+        "profileImage": null,
+        "createdAt": "2024-01-15T10:30:00Z",
+        "updatedAt": "2024-01-15T10:30:00Z"
+      }
+    }
+    ```
+    
+    For pending users:
+    ```json Pending Response
+    {
+      "user": { /* user object */ },
+      "message": "Registration successful. Your account is pending approval."
+    }
+    ```
+  </Step>
+</Steps>
+
+## Login Flow
+
+<Steps>
+  <Step title="User submits credentials">
+    ```typescript Login Request
+    POST /api/auth/login
+    Content-Type: application/json
+
+    {
+      "email": "user@example.com",
+      "password": "secure-password"
+    }
+    ```
+  </Step>
+  
+  <Step title="System validates credentials">
+    The server:
+    1. Finds the user by email
+    2. Verifies the password hash matches
+    3. Checks the user's status
+    
+    <Warning>
+    Users with `pending` status will receive a 403 error even with valid credentials.
+    </Warning>
+  </Step>
+  
+  <Step title="Tokens are generated and returned">
+    On successful login:
+    - A short-lived JWT access token is created
+    - A refresh token is generated and stored in the database (valid for 90 days)
+    - User information is returned (password excluded)
+  </Step>
+</Steps>
+
+## Token Management
+
+### Access Token Refresh
+
+Access tokens are short-lived for security. Use the refresh token to obtain new access tokens:
+
+```typescript Refresh Token
+POST /api/auth/refresh
+Content-Type: application/json
+
+{
+  "refresh_token": "a8f5d234b9c1e7f3a2d6..."
+}
+```
+
+<Info>
+Anchor implements token rotation: each refresh invalidates the old refresh token and issues a new one.
+</Info>
+
+### Logout
+
+Revoke a refresh token to log out:
+
+```typescript Logout
+POST /api/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "a8f5d234b9c1e7f3a2d6..."
+}
+```
+
+## API Token Management
+
+For programmatic access, users can generate persistent API tokens:
+
+<CodeGroup>
+```bash Get API Token
+curl -X GET http://localhost:3000/api/auth/api-token \
+  -H "Authorization: Bearer <access_token>"
+```
+
+```bash Regenerate API Token
+curl -X POST http://localhost:3000/api/auth/api-token/regenerate \
+  -H "Authorization: Bearer <access_token>"
+```
+
+```bash Revoke API Token
+curl -X DELETE http://localhost:3000/api/auth/api-token \
+  -H "Authorization: Bearer <access_token>"
+```
+</CodeGroup>
+
+## Password Management
+
+### Changing Password
+
+Authenticated users can change their password:
+
+```typescript Change Password
+POST /api/auth/change-password
+Authorization: Bearer <access_token>
+Content-Type: application/json
+
+{
+  "currentPassword": "old-password",
+  "newPassword": "new-secure-password"
+}
+```
+
+<Warning>
+OIDC-authenticated users cannot change passwords through Anchor. They must use their identity provider.
+</Warning>
+
+### Password Requirements
+
+- Minimum 8 characters
+- New password must differ from current password
+- Passwords are hashed with bcrypt (10 rounds)
+
+## Profile Management
+
+### Update Profile
+
+Users can update their display name:
+
+```typescript Update Profile
+PATCH /api/auth/profile
+Authorization: Bearer <access_token>
+Content-Type: application/json
+
+{
+  "name": "Jane Doe"
+}
+```
+
+### Profile Image Upload
+
+Upload a profile picture (max 5MB, JPEG/PNG/WebP):
+
+```bash Upload Profile Image
+curl -X POST http://localhost:3000/api/auth/profile/image \
+  -H "Authorization: Bearer <access_token>" \
+  -F "image=@profile.jpg"
+```
+
+**Supported formats:**
+- JPEG (image/jpeg)
+- PNG (image/png)
+- WebP (image/webp)
+- Maximum file size: 5MB
+
+### Remove Profile Image
+
+```bash Remove Profile Image
+curl -X DELETE http://localhost:3000/api/auth/profile/image \
+  -H "Authorization: Bearer <access_token>"
+```
+
+## Error Handling
+
+<AccordionGroup>
+  <Accordion title="401 Unauthorized" icon="lock">
+    **Invalid credentials**
+    
+    Returned when email/password combination is incorrect or when OIDC users try to use local auth.
+    
+    ```json
+    {
+      "statusCode": 401,
+      "message": "Invalid credentials"
+    }
+    ```
+  </Accordion>
+  
+  <Accordion title="403 Forbidden" icon="ban">
+    **Registration disabled or account pending**
+    
+    ```json
+    {
+      "statusCode": 403,
+      "message": "Registration is disabled"
+    }
+    ```
+    
+    Or for pending accounts:
+    ```json
+    {
+      "statusCode": 403,
+      "message": "Account pending approval. Please wait for an administrator to approve your account."
+    }
+    ```
+  </Accordion>
+  
+  <Accordion title="409 Conflict" icon="triangle-exclamation">
+    **Email already registered**
+    
+    ```json
+    {
+      "statusCode": 409,
+      "message": "User already exists"
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Security Features
+
+<CardGroup cols={2}>
+  <Card title="Bcrypt Hashing" icon="lock">
+    All passwords are hashed using bcrypt with 10 salt rounds before storage.
+  </Card>
+  <Card title="Token Rotation" icon="arrows-rotate">
+    Refresh tokens are rotated on each use to prevent replay attacks.
+  </Card>
+  <Card title="Token Expiration" icon="clock">
+    Refresh tokens expire after 90 days. Expired tokens are automatically deleted.
+  </Card>
+  <Card title="Secure Sessions" icon="shield-check">
+    JWT tokens are signed with a secret key. Database-backed refresh tokens prevent token theft.
+  </Card>
+</CardGroup>
+
+## Implementation Reference
+
+The local authentication implementation can be found in:
+
+- Controller: `server/src/auth/auth.controller.ts`
+- Service: `server/src/auth/auth.service.ts`
+- DTOs: `server/src/auth/dto/`
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="User Management" icon="users-gear" href="/authentication/user-management">
+    Configure registration modes and approve users
+  </Card>
+  <Card title="OIDC Setup" icon="link" href="/authentication/oidc-setup">
+    Add enterprise SSO with OIDC
+  </Card>
+</CardGroup>

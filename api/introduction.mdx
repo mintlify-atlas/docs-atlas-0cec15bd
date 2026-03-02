@@ -1,0 +1,153 @@
+---
+title: API Overview
+description: Complete API reference for Anchor - a secure, self-hosted note-taking application
+---
+
+## Base URL
+
+The Anchor API is accessible at your self-hosted instance:
+
+```
+http://localhost:3001
+```
+
+For production deployments, replace with your configured `APP_URL`.
+
+## API Prefix
+
+All API endpoints are prefixed with `/api`:
+
+```
+http://localhost:3001/api/notes
+http://localhost:3001/api/tags
+http://localhost:3001/api/auth
+```
+
+## Content Type
+
+All requests must use `application/json` content type for request bodies:
+
+```bash
+Content-Type: application/json
+```
+
+## Request Validation
+
+The API uses strict validation:
+- Required fields must be present
+- Extra fields not defined in the schema are rejected
+- Field types are enforced (strings, booleans, arrays, etc.)
+- Whitespace is automatically trimmed where appropriate
+
+## Rate Limiting
+
+Anchor does not currently implement rate limiting. Consider implementing rate limiting at the reverse proxy level for production deployments.
+
+## Error Responses
+
+All errors follow a consistent format:
+
+```json
+{
+  "statusCode": 400,
+  "message": "Validation failed",
+  "error": "Bad Request"
+}
+```
+
+### Common Error Codes
+
+<ResponseField name="400" type="Bad Request">
+  Invalid request body or parameters
+</ResponseField>
+
+<ResponseField name="401" type="Unauthorized">
+  Missing or invalid authentication token
+</ResponseField>
+
+<ResponseField name="403" type="Forbidden">
+  Insufficient permissions or feature disabled
+</ResponseField>
+
+<ResponseField name="404" type="Not Found">
+  Resource does not exist or user lacks access
+</ResponseField>
+
+<ResponseField name="409" type="Conflict">
+  Resource already exists (e.g., duplicate email)
+</ResponseField>
+
+<ResponseField name="500" type="Internal Server Error">
+  Unexpected server error
+</ResponseField>
+
+## Response Formats
+
+### Success Response
+
+Successful requests return appropriate status codes:
+- `200 OK` - Successful GET, PATCH, DELETE
+- `201 Created` - Successful POST (resource creation)
+
+### Empty Responses
+
+Some endpoints return no content:
+- `204 No Content` - Successful deletion with no body
+- Empty object `{}` for operations with no return value
+
+## Data Types
+
+### Timestamps
+
+All timestamps use ISO 8601 format:
+
+```json
+"2026-03-02T10:30:00.000Z"
+```
+
+### UUIDs
+
+All resource IDs are UUIDs v4:
+
+```json
+"550e8400-e29b-41d4-a716-446655440000"
+```
+
+### Enums
+
+The API uses specific enum values for state management:
+
+**NoteState**
+- `active` - Normal note state
+- `trashed` - Soft-deleted, in trash
+- `deleted` - Permanently deleted
+
+**NoteSharePermission**
+- `viewer` - Read-only access
+- `editor` - Read and write access
+
+**UserStatus**
+- `active` - Active user account
+- `pending` - Awaiting admin approval
+
+**RegistrationMode**
+- `disabled` - No new registrations
+- `enabled` - Open registration
+- `review` - Registration requires admin approval
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="key" href="/api/authentication">
+    Learn how to authenticate API requests
+  </Card>
+  <Card title="Notes" icon="note-sticky" href="/api/notes">
+    Manage notes with full CRUD operations
+  </Card>
+  <Card title="Tags" icon="tag" href="/api/tags">
+    Organize notes with tags
+  </Card>
+  <Card title="Sharing" icon="share-nodes" href="/api/sharing">
+    Share notes with other users
+  </Card>
+</CardGroup>
