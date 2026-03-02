@@ -1,0 +1,143 @@
+{
+  "projectType": "saas",
+  "projectName": "Anchor",
+  "projectDescription": "An offline-first, self-hostable note taking application with cross-platform sync",
+  "theme": "palm",
+  "primaryColor": "#2563eb",
+  "lightColor": "#3b82f6",
+  "darkColor": "#1e40af",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Self-Hosting",
+            "pages": [
+              "self-hosting/docker-deployment",
+              "self-hosting/configuration",
+              "self-hosting/database-options",
+              "self-hosting/updating"
+            ]
+          },
+          {
+            "group": "Authentication",
+            "pages": [
+              "authentication/overview",
+              "authentication/local-auth",
+              "authentication/oidc-setup",
+              "authentication/user-management"
+            ]
+          },
+          {
+            "group": "Features",
+            "pages": [
+              "features/notes",
+              "features/rich-text-editor",
+              "features/tags-organization",
+              "features/sharing",
+              "features/offline-sync",
+              "features/search"
+            ]
+          },
+          {
+            "group": "Mobile App",
+            "pages": [
+              "mobile/installation",
+              "mobile/connecting-to-server",
+              "mobile/offline-usage"
+            ]
+          },
+          {
+            "group": "Administration",
+            "pages": [
+              "administration/admin-panel",
+              "administration/user-approval",
+              "administration/system-settings"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/introduction",
+              "api/authentication"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api/notes",
+              "api/tags",
+              "api/sharing",
+              "api/users",
+              "api/admin"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Development",
+        "groups": [
+          {
+            "group": "Contributing",
+            "pages": [
+              "development/getting-started",
+              "development/architecture",
+              "development/building",
+              "development/contributing"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Offline-first note taking with local storage",
+    "Rich text editor with formatting and lists",
+    "Cross-platform sync (web and mobile)",
+    "Note sharing with viewer/editor permissions",
+    "Tags system with custom colors",
+    "Pin, archive, and trash functionality",
+    "Search notes by title and content",
+    "OIDC authentication support",
+    "Admin panel for user management",
+    "Self-hostable with Docker",
+    "Embedded or external PostgreSQL database"
+  ],
+  "publicApiSurface": [
+    "POST /api/auth/login",
+    "POST /api/auth/register",
+    "POST /api/auth/oidc/login",
+    "POST /api/notes",
+    "POST /api/notes/sync",
+    "GET /api/notes",
+    "GET /api/notes/:id",
+    "PATCH /api/notes/:id",
+    "DELETE /api/notes/:id",
+    "POST /api/notes/bulk/delete",
+    "POST /api/notes/bulk/archive",
+    "GET /api/tags",
+    "POST /api/tags",
+    "POST /api/tags/sync",
+    "GET /api/tags/:id/notes",
+    "POST /api/notes/:noteId/shares",
+    "GET /api/notes/:noteId/shares",
+    "GET /api/users/me",
+    "PATCH /api/users/me",
+    "GET /api/admin/stats",
+    "GET /api/admin/users",
+    "POST /api/admin/users/:id/approve"
+  ]
+}
